@@ -27,50 +27,50 @@
   let unplugged = $state(false);
 </script>
 
-<MotorUnpluggedCheck bind:confirmed={unplugged} />
-
-<div class="intro">
-  <p>{$i18n.t("setupWizardGyroIntro")}</p>
-  <p class="muted">{$i18n.t("setupWizardGyroHow")}</p>
-</div>
-
-{#each checks as axis (axis)}
-  {@const result = results[axis]}
-  <section class={["card", result === true && "complete"]}>
-    <h3>{$i18n.t(`setupWizardGyroTitle_${axis}`)}</h3>
-    <div class="with-art">
-      <div class="art"><GyroArt {axis} /></div>
-      <div class="text"><p>{$i18n.t(`setupWizardGyroText_${axis}`)}</p></div>
-    </div>
-    <div class="actions">
-      <button
-        class={["btn", result === true && "primary"]}
-        onclick={() => (results[axis] = true)}
-      >
-        <i class="fas fa-check" aria-hidden="true"></i>
-        {$i18n.t("setupWizardGyroAgainst")}
-      </button>
-      <button
-        class={["btn", result === false && "primary"]}
-        onclick={() => (results[axis] = false)}
-      >
-        <i class="fas fa-times" aria-hidden="true"></i>
-        {$i18n.t("setupWizardGyroWith")}
-      </button>
-    </div>
-  </section>
-{/each}
-
-{#if anyWrong}
-  <div class="note">
-    <p>{$i18n.t("setupWizardGyroWrong")}</p>
-    <div class="actions">
-      <button class="btn" onclick={() => wiz.goToStep("sensors")}>
-        {$i18n.t("setupWizardGyroBackToSensors")}
-      </button>
-    </div>
+<MotorUnpluggedCheck bind:confirmed={unplugged}>
+  <div class="intro">
+    <p>{$i18n.t("setupWizardGyroIntro")}</p>
+    <p class="muted">{$i18n.t("setupWizardGyroHow")}</p>
   </div>
-{/if}
+
+  {#each checks as axis (axis)}
+    {@const result = results[axis]}
+    <section class={["card", result === true && "complete"]}>
+      <h3>{$i18n.t(`setupWizardGyroTitle_${axis}`)}</h3>
+      <div class="with-art">
+        <div class="art"><GyroArt {axis} /></div>
+        <div class="text"><p>{$i18n.t(`setupWizardGyroText_${axis}`)}</p></div>
+      </div>
+      <div class="actions">
+        <button
+          class={["btn", result === true && "primary"]}
+          onclick={() => (results[axis] = true)}
+        >
+          <i class="fas fa-check" aria-hidden="true"></i>
+          {$i18n.t("setupWizardGyroAgainst")}
+        </button>
+        <button
+          class={["btn", result === false && "primary"]}
+          onclick={() => (results[axis] = false)}
+        >
+          <i class="fas fa-times" aria-hidden="true"></i>
+          {$i18n.t("setupWizardGyroWith")}
+        </button>
+      </div>
+    </section>
+  {/each}
+
+  {#if anyWrong}
+    <div class="note">
+      <p>{$i18n.t("setupWizardGyroWrong")}</p>
+      <div class="actions">
+        <button class="btn" onclick={() => wiz.goToStep("sensors")}>
+          {$i18n.t("setupWizardGyroBackToSensors")}
+        </button>
+      </div>
+    </div>
+  {/if}
+</MotorUnpluggedCheck>
 
 <style lang="scss">
   .btn {

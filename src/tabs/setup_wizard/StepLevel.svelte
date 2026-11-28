@@ -41,50 +41,54 @@
   let unplugged = $state(false);
 </script>
 
-<MotorUnpluggedCheck bind:confirmed={unplugged} />
-
-<p>{$i18n.t("setupWizardLevelIntro")}</p>
-<div class="tips">
-  <div class="with-art">
-    <div class="art"><SwashArt scene="level" /></div>
-    <div class="text">
-      <p class="muted">{$i18n.t("setupWizardLevelTipLinks")}</p>
+<MotorUnpluggedCheck bind:confirmed={unplugged}>
+  <p>{$i18n.t("setupWizardLevelIntro")}</p>
+  <div class="tips">
+    <div class="with-art">
+      <div class="art"><SwashArt scene="level" /></div>
+      <div class="text">
+        <p class="muted">{$i18n.t("setupWizardLevelTipLinks")}</p>
+      </div>
+    </div>
+    <div class="with-art">
+      <div class="art"><PitchArt angle={0} label="0°" /></div>
+      <div class="text">
+        <p class="muted">{$i18n.t("setupWizardLevelTipPitch")}</p>
+      </div>
     </div>
   </div>
-  <div class="with-art">
-    <div class="art"><PitchArt angle={0} label="0°" /></div>
-    <div class="text">
-      <p class="muted">{$i18n.t("setupWizardLevelTipPitch")}</p>
-    </div>
-  </div>
-</div>
 
-<section class="card">
-  <h3>{$i18n.t("setupWizardLevelTrimTitle")}</h3>
-  <p class="muted">{$i18n.t("setupWizardLevelTrimText")}</p>
-  <div class="trims">
-    {#each TRIMS as t (t.index)}
-      {@const value = FC.MIXER_CONFIG.swash_trim[t.index]}
-      <span class="trim-name">{$i18n.t(t.label)}</span>
-      <span class="nudges">
-        {#each [-10, -1] as delta (delta)}
-          <button class="btn" onclick={() => nudge(t.index, delta)}>
-            {delta / 10}
-          </button>
-        {/each}
-        <span class="value">{(value / 10).toFixed(1)} %</span>
-        {#each [1, 10] as delta (delta)}
-          <button class="btn" onclick={() => nudge(t.index, delta)}>
-            +{delta / 10}
-          </button>
-        {/each}
-      </span>
-      <button class="btn" disabled={value === 0} onclick={() => reset(t.index)}>
-        {$i18n.t("setupWizardReset")}
-      </button>
-    {/each}
-  </div>
-</section>
+  <section class="card">
+    <h3>{$i18n.t("setupWizardLevelTrimTitle")}</h3>
+    <p class="muted">{$i18n.t("setupWizardLevelTrimText")}</p>
+    <div class="trims">
+      {#each TRIMS as t (t.index)}
+        {@const value = FC.MIXER_CONFIG.swash_trim[t.index]}
+        <span class="trim-name">{$i18n.t(t.label)}</span>
+        <span class="nudges">
+          {#each [-10, -1] as delta (delta)}
+            <button class="btn" onclick={() => nudge(t.index, delta)}>
+              {delta / 10}
+            </button>
+          {/each}
+          <span class="value">{(value / 10).toFixed(1)} %</span>
+          {#each [1, 10] as delta (delta)}
+            <button class="btn" onclick={() => nudge(t.index, delta)}>
+              +{delta / 10}
+            </button>
+          {/each}
+        </span>
+        <button
+          class="btn"
+          disabled={value === 0}
+          onclick={() => reset(t.index)}
+        >
+          {$i18n.t("setupWizardReset")}
+        </button>
+      {/each}
+    </div>
+  </section>
+</MotorUnpluggedCheck>
 
 <style lang="scss">
   .btn {
