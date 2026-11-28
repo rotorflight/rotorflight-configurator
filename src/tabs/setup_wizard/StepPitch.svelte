@@ -216,177 +216,179 @@
   let unplugged = $state(false);
 </script>
 
-<MotorUnpluggedCheck bind:confirmed={unplugged} />
-
-<div class="intro">
-  <p>{$i18n.t("setupWizardPitchIntro")}</p>
-  <p class="muted">{$i18n.t("setupWizardPitchZeroFirst")}</p>
-</div>
-
-{#each CALIBRATIONS as cal, i (cal.key)}
-  <section class={["card", applied[cal.key] && "complete"]}>
-    <h3>
-      <span class="num">{i + 1}</span>
-      {$i18n.t(`setupWizardPitchTitle_${cal.key}`)}
-      <span class="pill">{percent(cal).toFixed(1)} %</span>
-    </h3>
-    <div class="with-art">
-      <div class="art">
-        <PitchArt angle={heldAt[cal.key]} label="{heldAt[cal.key]}°" />
-      </div>
-      <div class="text">
-        <p>
-          {$i18n.t(`setupWizardPitchText_${cal.key}`, {
-            1: heldAt[cal.key],
-          })}
-        </p>
-      </div>
-    </div>
-    <div class="actions">
-      <button
-        class={["btn", holding === cal.hold && "primary"]}
-        onclick={() => toggleHold(cal)}
-      >
-        {holding === cal.hold
-          ? $i18n.t("setupWizardPitchHolding", { 1: heldAt[cal.key] })
-          : $i18n.t("setupWizardPitchHold", { 1: heldAt[cal.key] })}
-      </button>
-      <span class="angle">
-        <button
-          class="btn"
-          aria-label={$i18n.t("setupWizardPitchHoldLess")}
-          onclick={() => setHeld(cal, heldAt[cal.key] - 1)}
-        >
-          −
-        </button>
-        <span class="value">{heldAt[cal.key]}°</span>
-        <button
-          class="btn"
-          aria-label={$i18n.t("setupWizardPitchHoldMore")}
-          onclick={() => setHeld(cal, heldAt[cal.key] + 1)}
-        >
-          +
-        </button>
-      </span>
-      {#if heldAt[cal.key] !== TEST_DEGREES}
-        <span class="muted"
-          >{$i18n.t("setupWizardPitchHoldNote", { 1: TEST_DEGREES })}</span
-        >
-      {/if}
-    </div>
-    <div class="actions">
-      <label class="measure">
-        <span>{$i18n.t("setupWizardPitchMeasured")}</span>
-        <NumberInput
-          min="1"
-          max="30"
-          step="0.1"
-          bind:value={measured[cal.key]}
-        />
-        <span class="muted">°</span>
-      </label>
-      <button
-        class="btn"
-        disabled={holding !== cal.hold ||
-          heldAt[cal.key] !== TEST_DEGREES ||
-          measured[cal.key] === TEST_DEGREES}
-        onclick={() => applyMeasured(cal)}
-      >
-        {$i18n.t("setupWizardPitchApply")}
-      </button>
-    </div>
-    <div class="actions">
-      <span class="muted">{$i18n.t("setupWizardPitchFine")}</span>
-      <span class="nudges">
-        {#each [-10, -1] as delta (delta)}
-          <button class="btn" onclick={() => nudge(cal, delta)}>
-            {delta / 10}
-          </button>
-        {/each}
-        <span class="value">{percent(cal).toFixed(1)} %</span>
-        {#each [1, 10] as delta (delta)}
-          <button class="btn" onclick={() => nudge(cal, delta)}>
-            +{delta / 10}
-          </button>
-        {/each}
-      </span>
-    </div>
-  </section>
-{/each}
-
-<section class="card">
-  <h3><span class="num">3</span>{$i18n.t("setupWizardPitchLimitsTitle")}</h3>
-  <p>{$i18n.t("setupWizardPitchLimitsText")}</p>
-  <div class="limits">
-    <span>{label("mixerCyclicLimit")}</span>
-    <NumberInput
-      min="0"
-      max="20"
-      step="0.1"
-      bind:value={cyclicLimit}
-      onchange={applyCyclicLimit}
-    />
-    <span class="muted">°</span>
-    <span>{label("mixerCollectiveLimit")}</span>
-    <NumberInput
-      min="0"
-      max="20"
-      step="0.1"
-      bind:value={collectiveLimit}
-      onchange={applyCollectiveLimit}
-    />
-    <span class="muted">°</span>
-    <span>{label("mixerTotalPitchLimit")}</span>
-    <NumberInput
-      min="0"
-      max="36"
-      step="0.1"
-      bind:value={totalLimit}
-      onchange={applyTotalLimit}
-    />
-    <span class="muted">°</span>
+<MotorUnpluggedCheck bind:confirmed={unplugged}>
+  <div class="intro">
+    <p>{$i18n.t("setupWizardPitchIntro")}</p>
+    <p class="muted">{$i18n.t("setupWizardPitchZeroFirst")}</p>
   </div>
-  <p class="muted">{$i18n.t("setupWizardPitchLimitsBinding")}</p>
-</section>
 
-<section class="card">
-  <h3><span class="num">4</span>{$i18n.t("setupWizardPitchFullStickTitle")}</h3>
-  <p>{$i18n.t("setupWizardPitchFullStickText")}</p>
-  {#if ratesLoaded}
-    {#each rateIndexes as i (i)}
-      {#if fullSticks[i] === null}
-        <div class="note">
-          {$i18n.t("setupWizardPitchFullStickOther")}
+  {#each CALIBRATIONS as cal, i (cal.key)}
+    <section class={["card", applied[cal.key] && "complete"]}>
+      <h3>
+        <span class="num">{i + 1}</span>
+        {$i18n.t(`setupWizardPitchTitle_${cal.key}`)}
+        <span class="pill">{percent(cal).toFixed(1)} %</span>
+      </h3>
+      <div class="with-art">
+        <div class="art">
+          <PitchArt angle={heldAt[cal.key]} label="{heldAt[cal.key]}°" />
         </div>
-      {:else}
-        <div class="limits">
-          <span>
-            {$i18n.t("setupWizardRatesProfile", { 1: i + 1 })}
-            · {$i18n.t("setupWizardPitchFullStickLabel")}
-          </span>
+        <div class="text">
+          <p>
+            {$i18n.t(`setupWizardPitchText_${cal.key}`, {
+              1: heldAt[cal.key],
+            })}
+          </p>
+        </div>
+      </div>
+      <div class="actions">
+        <button
+          class={["btn", holding === cal.hold && "primary"]}
+          onclick={() => toggleHold(cal)}
+        >
+          {holding === cal.hold
+            ? $i18n.t("setupWizardPitchHolding", { 1: heldAt[cal.key] })
+            : $i18n.t("setupWizardPitchHold", { 1: heldAt[cal.key] })}
+        </button>
+        <span class="angle">
+          <button
+            class="btn"
+            aria-label={$i18n.t("setupWizardPitchHoldLess")}
+            onclick={() => setHeld(cal, heldAt[cal.key] - 1)}
+          >
+            −
+          </button>
+          <span class="value">{heldAt[cal.key]}°</span>
+          <button
+            class="btn"
+            aria-label={$i18n.t("setupWizardPitchHoldMore")}
+            onclick={() => setHeld(cal, heldAt[cal.key] + 1)}
+          >
+            +
+          </button>
+        </span>
+        {#if heldAt[cal.key] !== TEST_DEGREES}
+          <span class="muted"
+            >{$i18n.t("setupWizardPitchHoldNote", { 1: TEST_DEGREES })}</span
+          >
+        {/if}
+      </div>
+      <div class="actions">
+        <label class="measure">
+          <span>{$i18n.t("setupWizardPitchMeasured")}</span>
           <NumberInput
-            min="0"
-            max="25"
-            step="0.5"
-            bind:value={fullSticks[i]}
-            onchange={changeFullStick}
+            min="1"
+            max="30"
+            step="0.1"
+            bind:value={measured[cal.key]}
           />
           <span class="muted">°</span>
-        </div>
-        {#if fullSticks[i] > collectiveLimit}
+        </label>
+        <button
+          class="btn"
+          disabled={holding !== cal.hold ||
+            heldAt[cal.key] !== TEST_DEGREES ||
+            measured[cal.key] === TEST_DEGREES}
+          onclick={() => applyMeasured(cal)}
+        >
+          {$i18n.t("setupWizardPitchApply")}
+        </button>
+      </div>
+      <div class="actions">
+        <span class="muted">{$i18n.t("setupWizardPitchFine")}</span>
+        <span class="nudges">
+          {#each [-10, -1] as delta (delta)}
+            <button class="btn" onclick={() => nudge(cal, delta)}>
+              {delta / 10}
+            </button>
+          {/each}
+          <span class="value">{percent(cal).toFixed(1)} %</span>
+          {#each [1, 10] as delta (delta)}
+            <button class="btn" onclick={() => nudge(cal, delta)}>
+              +{delta / 10}
+            </button>
+          {/each}
+        </span>
+      </div>
+    </section>
+  {/each}
+
+  <section class="card">
+    <h3><span class="num">3</span>{$i18n.t("setupWizardPitchLimitsTitle")}</h3>
+    <p>{$i18n.t("setupWizardPitchLimitsText")}</p>
+    <div class="limits">
+      <span>{label("mixerCyclicLimit")}</span>
+      <NumberInput
+        min="0"
+        max="20"
+        step="0.1"
+        bind:value={cyclicLimit}
+        onchange={applyCyclicLimit}
+      />
+      <span class="muted">°</span>
+      <span>{label("mixerCollectiveLimit")}</span>
+      <NumberInput
+        min="0"
+        max="20"
+        step="0.1"
+        bind:value={collectiveLimit}
+        onchange={applyCollectiveLimit}
+      />
+      <span class="muted">°</span>
+      <span>{label("mixerTotalPitchLimit")}</span>
+      <NumberInput
+        min="0"
+        max="36"
+        step="0.1"
+        bind:value={totalLimit}
+        onchange={applyTotalLimit}
+      />
+      <span class="muted">°</span>
+    </div>
+    <p class="muted">{$i18n.t("setupWizardPitchLimitsBinding")}</p>
+  </section>
+
+  <section class="card">
+    <h3>
+      <span class="num">4</span>{$i18n.t("setupWizardPitchFullStickTitle")}
+    </h3>
+    <p>{$i18n.t("setupWizardPitchFullStickText")}</p>
+    {#if ratesLoaded}
+      {#each rateIndexes as i (i)}
+        {#if fullSticks[i] === null}
           <div class="note">
-            {$i18n.t("setupWizardPitchFullStickClipped", {
-              1: collectiveLimit,
-            })}
+            {$i18n.t("setupWizardPitchFullStickOther")}
           </div>
+        {:else}
+          <div class="limits">
+            <span>
+              {$i18n.t("setupWizardRatesProfile", { 1: i + 1 })}
+              · {$i18n.t("setupWizardPitchFullStickLabel")}
+            </span>
+            <NumberInput
+              min="0"
+              max="25"
+              step="0.5"
+              bind:value={fullSticks[i]}
+              onchange={changeFullStick}
+            />
+            <span class="muted">°</span>
+          </div>
+          {#if fullSticks[i] > collectiveLimit}
+            <div class="note">
+              {$i18n.t("setupWizardPitchFullStickClipped", {
+                1: collectiveLimit,
+              })}
+            </div>
+          {/if}
         {/if}
-      {/if}
-    {/each}
-  {/if}
-  <div>
-    <TabButton tab="rates">{$i18n.t("setupWizardOpenRates")}</TabButton>
-  </div>
-</section>
+      {/each}
+    {/if}
+    <div>
+      <TabButton tab="rates">{$i18n.t("setupWizardOpenRates")}</TabButton>
+    </div>
+  </section>
+</MotorUnpluggedCheck>
 
 <style lang="scss">
   .btn {

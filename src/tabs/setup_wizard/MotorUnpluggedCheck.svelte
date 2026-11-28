@@ -1,16 +1,10 @@
 <script>
-  import { getContext } from "svelte";
-
   import { i18n } from "@/js/i18n.js";
 
-  // Asked before a step that runs with the blades fitted. Next waits for it
-  // (a guard), and the step can read `confirmed` to hold back its motor
-  // controls. Asked again on every visit.
-  let { confirmed = $bindable(false) } = $props();
-
-  const wiz = getContext("setupWizard");
-
-  wiz.setGuard(() => (confirmed ? null : "setupWizardGuardMotorUnplugged"));
+  // Asked before a step that runs with the blades fitted. The step's own
+  // content (`children`) stays locked until it is confirmed; Next does not
+  // wait, so the step can be skipped. Asked again on every visit.
+  let { confirmed = $bindable(false), children } = $props();
 </script>
 
 <section class="card">
@@ -28,6 +22,10 @@
   </div>
 </section>
 
+<div class={["guarded", !confirmed && "locked"]} inert={!confirmed}>
+  {@render children?.()}
+</div>
+
 <style lang="scss">
   .btn {
     @extend %button;
@@ -35,5 +33,17 @@
 
   .btn.primary {
     @extend %button-primary;
+  }
+
+  /* Same flow as the step body it sits in. */
+  .guarded {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    transition: opacity var(--animation-speed-slow);
+  }
+
+  .locked {
+    opacity: 0.5;
   }
 </style>

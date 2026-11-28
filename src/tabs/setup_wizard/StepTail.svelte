@@ -107,172 +107,176 @@
   let unplugged = $state(false);
 </script>
 
-<MotorUnpluggedCheck bind:confirmed={unplugged} />
-
-{#if wiz.motorised}
-  <div class="with-art">
-    <div class="art">
-      <TailArt
-        kind={FC.MIXER_CONFIG.tail_rotor_mode === Mixer.TAIL_MODE_BIDIRECTIONAL
-          ? "bidirectional"
-          : "motor"}
-      />
-    </div>
-    <div class="text"><p>{$i18n.t("setupWizardTailMotorIntro")}</p></div>
-  </div>
-  <TailMotorTest motorUnplugged={unplugged} />
-  <div>
-    <TabButton tab="mixer">
-      {$i18n.t("setupWizardOpenMixer")}
-    </TabButton>
-  </div>
-{:else}
-  <div class="with-art">
-    <div class="art"><TailArt kind="servo" /></div>
-    <div class="text"><p>{$i18n.t("setupWizardTailIntro")}</p></div>
-  </div>
-
-  <section class="card">
-    <h3><span class="num">1</span>{$i18n.t("setupWizardTailCentreTitle")}</h3>
-    <p>{$i18n.t("setupWizardTailCentreText")}</p>
-    <div class="actions">
-      <button
-        class={["btn", hold === "zero" && "primary"]}
-        onclick={() => setHold("zero")}
-      >
-        {$i18n.t("setupWizardTailHoldZero")}
-      </button>
-      <span class="muted">{$i18n.t("mixerTailRotorCenterTrim")}</span>
-      <span class="nudges">
-        {#each [-1, -0.1] as delta (delta)}
-          <button class="btn" onclick={() => nudgeTrim(delta)}>{delta}</button>
-        {/each}
-        <span class="value">{trimDegrees.toFixed(1)}°</span>
-        {#each [0.1, 1] as delta (delta)}
-          <button class="btn" onclick={() => nudgeTrim(delta)}>+{delta}</button>
-        {/each}
-      </span>
-    </div>
-  </section>
-
-  <section class={["card", directionOk && "complete"]}>
-    <h3>
-      <span class="num">2</span>{$i18n.t("setupWizardTailDirectionTitle")}
-      {#if reversed}
-        <span class="badge warn">{$i18n.t("mixerDirectionReverse")}</span>
-      {/if}
-    </h3>
+<MotorUnpluggedCheck bind:confirmed={unplugged}>
+  {#if wiz.motorised}
     <div class="with-art">
-      <div class="art"><TailArt kind="servo" move /></div>
-      <div class="text"><p>{$i18n.t("setupWizardTailDirectionText")}</p></div>
+      <div class="art">
+        <TailArt
+          kind={FC.MIXER_CONFIG.tail_rotor_mode ===
+          Mixer.TAIL_MODE_BIDIRECTIONAL
+            ? "bidirectional"
+            : "motor"}
+        />
+      </div>
+      <div class="text"><p>{$i18n.t("setupWizardTailMotorIntro")}</p></div>
     </div>
-    <div class="actions">
-      <button
-        class={["btn", hold === "passthrough" && "primary"]}
-        onclick={() => toggleHold("passthrough")}
-      >
-        {$i18n.t("setupWizardTailUseStick")}
-      </button>
-      {#if hold === "passthrough"}
-        <span class="stick">
-          <LiveBar f={(FC.RC_COMMAND[2] ?? 0) / 500} />
+    <TailMotorTest motorUnplugged={unplugged} />
+    <div>
+      <TabButton tab="mixer">
+        {$i18n.t("setupWizardOpenMixer")}
+      </TabButton>
+    </div>
+  {:else}
+    <div class="with-art">
+      <div class="art"><TailArt kind="servo" /></div>
+      <div class="text"><p>{$i18n.t("setupWizardTailIntro")}</p></div>
+    </div>
+
+    <section class="card">
+      <h3><span class="num">1</span>{$i18n.t("setupWizardTailCentreTitle")}</h3>
+      <p>{$i18n.t("setupWizardTailCentreText")}</p>
+      <div class="actions">
+        <button
+          class={["btn", hold === "zero" && "primary"]}
+          onclick={() => setHold("zero")}
+        >
+          {$i18n.t("setupWizardTailHoldZero")}
+        </button>
+        <span class="muted">{$i18n.t("mixerTailRotorCenterTrim")}</span>
+        <span class="nudges">
+          {#each [-1, -0.1] as delta (delta)}
+            <button class="btn" onclick={() => nudgeTrim(delta)}>{delta}</button
+            >
+          {/each}
+          <span class="value">{trimDegrees.toFixed(1)}°</span>
+          {#each [0.1, 1] as delta (delta)}
+            <button class="btn" onclick={() => nudgeTrim(delta)}
+              >+{delta}</button
+            >
+          {/each}
         </span>
-      {/if}
-    </div>
-    <div class="actions">
-      <button
-        class={["btn", directionOk && "primary"]}
-        disabled={hold !== "passthrough"}
-        onclick={() => (directionOk = true)}
-      >
-        <i class="fas fa-check" aria-hidden="true"></i>
-        {$i18n.t("setupWizardDirectionCorrect")}
-      </button>
-      <button class="btn" disabled={hold !== "passthrough"} onclick={reverse}>
-        <i class="fas fa-exchange-alt" aria-hidden="true"></i>
-        {$i18n.t("setupWizardDirectionWrong")}
-      </button>
-    </div>
-  </section>
+      </div>
+    </section>
 
-  <section class="card">
-    <h3>
-      <span class="num">3</span>{$i18n.t("setupWizardTailCalTitle")}
-      <span class="pill">{calPercent.toFixed(1)} %</span>
-    </h3>
-    <p>{$i18n.t("setupWizardTailCalText", { 1: CAL_DEGREES })}</p>
-    <div class="with-art">
-      <div class="art"><TailFoldArt /></div>
-      <div class="text note">{$i18n.t("setupWizardTailCalFold")}</div>
-    </div>
-    <div class="actions">
-      {#each [CAL_DEGREES, -CAL_DEGREES] as deg (deg)}
+    <section class={["card", directionOk && "complete"]}>
+      <h3>
+        <span class="num">2</span>{$i18n.t("setupWizardTailDirectionTitle")}
+        {#if reversed}
+          <span class="badge warn">{$i18n.t("mixerDirectionReverse")}</span>
+        {/if}
+      </h3>
+      <div class="with-art">
+        <div class="art"><TailArt kind="servo" move /></div>
+        <div class="text"><p>{$i18n.t("setupWizardTailDirectionText")}</p></div>
+      </div>
+      <div class="actions">
         <button
-          class={["btn", hold === deg && "primary"]}
-          onclick={() => toggleHold(deg)}
+          class={["btn", hold === "passthrough" && "primary"]}
+          onclick={() => toggleHold("passthrough")}
         >
-          {$i18n.t(
-            deg > 0 ? "setupWizardTailHoldCcw" : "setupWizardTailHoldCw",
-            {
-              1: CAL_DEGREES,
-            },
-          )}
+          {$i18n.t("setupWizardTailUseStick")}
         </button>
-      {/each}
-      <span class="nudges">
-        {#each [-10, -1] as delta (delta)}
-          <button class="btn" onclick={() => nudgeCal(delta)}
-            >{delta / 10}</button
-          >
-        {/each}
-        <span class="value">{calPercent.toFixed(1)} %</span>
-        {#each [1, 10] as delta (delta)}
-          <button class="btn" onclick={() => nudgeCal(delta)}
-            >+{delta / 10}</button
-          >
-        {/each}
-      </span>
-    </div>
-  </section>
+        {#if hold === "passthrough"}
+          <span class="stick">
+            <LiveBar f={(FC.RC_COMMAND[2] ?? 0) / 500} />
+          </span>
+        {/if}
+      </div>
+      <div class="actions">
+        <button
+          class={["btn", directionOk && "primary"]}
+          disabled={hold !== "passthrough"}
+          onclick={() => (directionOk = true)}
+        >
+          <i class="fas fa-check" aria-hidden="true"></i>
+          {$i18n.t("setupWizardDirectionCorrect")}
+        </button>
+        <button class="btn" disabled={hold !== "passthrough"} onclick={reverse}>
+          <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+          {$i18n.t("setupWizardDirectionWrong")}
+        </button>
+      </div>
+    </section>
 
-  <section class="card">
-    <h3><span class="num">4</span>{$i18n.t("setupWizardTailLimitsTitle")}</h3>
-    <p>{$i18n.t("setupWizardTailLimitsText", { 1: LIMIT_DEGREES })}</p>
-    <div class="actions">
-      {#each [LIMIT_DEGREES, -LIMIT_DEGREES] as deg (deg)}
-        <button
-          class={["btn", hold === deg && "primary"]}
-          onclick={() => toggleHold(deg)}
-        >
-          {$i18n.t(
-            deg > 0 ? "setupWizardTailHoldCcw" : "setupWizardTailHoldCw",
-            {
-              1: LIMIT_DEGREES,
-            },
-          )}
-        </button>
-      {/each}
-    </div>
-    <div class="limits">
-      <span>{$i18n.t("mixerTailRotorMinYaw")}</span>
-      <NumberInput
-        min="0"
-        max="60"
-        step="0.1"
-        bind:value={cwLimit}
-        onchange={applyLimits}
-      />
-      <span>{$i18n.t("mixerTailRotorMaxYaw")}</span>
-      <NumberInput
-        min="0"
-        max="60"
-        step="0.1"
-        bind:value={ccwLimit}
-        onchange={applyLimits}
-      />
-    </div>
-  </section>
-{/if}
+    <section class="card">
+      <h3>
+        <span class="num">3</span>{$i18n.t("setupWizardTailCalTitle")}
+        <span class="pill">{calPercent.toFixed(1)} %</span>
+      </h3>
+      <p>{$i18n.t("setupWizardTailCalText", { 1: CAL_DEGREES })}</p>
+      <div class="with-art">
+        <div class="art"><TailFoldArt /></div>
+        <div class="text note">{$i18n.t("setupWizardTailCalFold")}</div>
+      </div>
+      <div class="actions">
+        {#each [CAL_DEGREES, -CAL_DEGREES] as deg (deg)}
+          <button
+            class={["btn", hold === deg && "primary"]}
+            onclick={() => toggleHold(deg)}
+          >
+            {$i18n.t(
+              deg > 0 ? "setupWizardTailHoldCcw" : "setupWizardTailHoldCw",
+              {
+                1: CAL_DEGREES,
+              },
+            )}
+          </button>
+        {/each}
+        <span class="nudges">
+          {#each [-10, -1] as delta (delta)}
+            <button class="btn" onclick={() => nudgeCal(delta)}
+              >{delta / 10}</button
+            >
+          {/each}
+          <span class="value">{calPercent.toFixed(1)} %</span>
+          {#each [1, 10] as delta (delta)}
+            <button class="btn" onclick={() => nudgeCal(delta)}
+              >+{delta / 10}</button
+            >
+          {/each}
+        </span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3><span class="num">4</span>{$i18n.t("setupWizardTailLimitsTitle")}</h3>
+      <p>{$i18n.t("setupWizardTailLimitsText", { 1: LIMIT_DEGREES })}</p>
+      <div class="actions">
+        {#each [LIMIT_DEGREES, -LIMIT_DEGREES] as deg (deg)}
+          <button
+            class={["btn", hold === deg && "primary"]}
+            onclick={() => toggleHold(deg)}
+          >
+            {$i18n.t(
+              deg > 0 ? "setupWizardTailHoldCcw" : "setupWizardTailHoldCw",
+              {
+                1: LIMIT_DEGREES,
+              },
+            )}
+          </button>
+        {/each}
+      </div>
+      <div class="limits">
+        <span>{$i18n.t("mixerTailRotorMinYaw")}</span>
+        <NumberInput
+          min="0"
+          max="60"
+          step="0.1"
+          bind:value={cwLimit}
+          onchange={applyLimits}
+        />
+        <span>{$i18n.t("mixerTailRotorMaxYaw")}</span>
+        <NumberInput
+          min="0"
+          max="60"
+          step="0.1"
+          bind:value={ccwLimit}
+          onchange={applyLimits}
+        />
+      </div>
+    </section>
+  {/if}
+</MotorUnpluggedCheck>
 
 <style lang="scss">
   .btn {

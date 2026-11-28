@@ -918,13 +918,10 @@
         "message": "Motor unplugged?"
     },
     "setupWizardUnpluggedText": {
-        "message": "This step runs with the blades fitted. Unplug the motor, or take the blades off, before going on, so that nothing can start by accident."
+        "message": "This step runs with the blades fitted. Unplug the motor, or take the blades off, before using the controls below, so that nothing can start by accident."
     },
     "setupWizardUnpluggedConfirm": {
         "message": "The motor is unplugged"
-    },
-    "setupWizardGuardMotorUnplugged": {
-        "message": "Confirm first that the motor is unplugged."
     },
     "setupWizardGeoTitle": {
         "message": "Geometry correction"
