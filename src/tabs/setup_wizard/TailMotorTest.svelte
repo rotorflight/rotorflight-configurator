@@ -77,11 +77,12 @@
     send(0);
   }
 
-  // Stop on leaving the step, the tab, or on arming.
+  // Stop on leaving the step, the tab, on arming, or when the motor is no
+  // longer confirmed unplugged (the step locks, so Stop can't be reached).
   wiz.setLeave(stop);
   onDestroy(stop);
   $effect(() => {
-    if (wiz.armed) stop();
+    if (wiz.armed || !motorUnplugged) stop();
   });
 
   function nudge(delta) {
