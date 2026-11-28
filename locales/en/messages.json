@@ -1074,7 +1074,7 @@
         "message": "Collective"
     },
     "setupWizardPitchText_collective": {
-        "message": "Turn the blades to point along the boom. Hold the collective at $1° and measure the blade pitch."
+        "message": "Turn the blades along the boom, press Hold, then read the gauge and enter it."
     },
     "setupWizardPitchHoldNote": {
         "message": "Calibrate works at $1° only. Other angles are for checking the gauge."
@@ -1089,7 +1089,7 @@
         "message": "Cyclic"
     },
     "setupWizardPitchText_cyclic": {
-        "message": "Turn the rotor head until moving roll changes the blade pitch most. Hold roll at $1° and measure the blade pitch."
+        "message": "Turn the blades to where roll moves them most (usually along the boom), press Hold, then read the gauge and enter it."
     },
     "setupWizardPitchHold": {
         "message": "Hold at $1°"

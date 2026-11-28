@@ -10,6 +10,7 @@
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { RATE_PROFILE_MASK } from "@/tabs/rates/rateTypes.js";
 
+  import HeadArt from "./HeadArt.svelte";
   import MotorUnpluggedCheck from "./MotorUnpluggedCheck.svelte";
   import PitchArt from "./PitchArt.svelte";
   import TabButton from "./TabButton.svelte";
@@ -45,6 +46,12 @@
   let holding = $state(null);
   let measured = $state({ collective: TEST_DEGREES, cyclic: TEST_DEGREES });
   let applied = $state({});
+  // The card to work on: the one holding, else the first not calibrated.
+  // Only its stages are highlighted, so one card asks for attention at once.
+  let current = $derived(
+    CALIBRATIONS.find((cal) => holding === cal.hold)?.key ??
+      CALIBRATIONS.find((cal) => !applied[cal.key])?.key,
+  );
   // The angle each calibration holds. Only TEST_DEGREES can be calibrated;
   // other angles are for checking the gauge. Not stored.
   let heldAt = $state({ collective: TEST_DEGREES, cyclic: TEST_DEGREES });
@@ -223,14 +230,24 @@
   </div>
 
   {#each CALIBRATIONS as cal, i (cal.key)}
+    {@const held = holding === cal.hold}
+    {@const active = current === cal.key}
+    {@const canApply =
+      held &&
+      heldAt[cal.key] === TEST_DEGREES &&
+      measured[cal.key] !== TEST_DEGREES}
     <section class={["card", applied[cal.key] && "complete"]}>
       <h3>
         <span class="num">{i + 1}</span>
         {$i18n.t(`setupWizardPitchTitle_${cal.key}`)}
         <span class="pill">{percent(cal).toFixed(1)} %</span>
       </h3>
+      <!-- The pictures carry the instructions for those who don't read:
+           blades along the boom (from above), and the gauge at the held
+           angle. The control to use next pulses. -->
       <div class="with-art">
-        <div class="art">
+        <div class="pictures">
+          <HeadArt />
           <PitchArt angle={heldAt[cal.key]} label="{heldAt[cal.key]}°" />
         </div>
         <div class="text">
@@ -243,10 +260,10 @@
       </div>
       <div class="actions">
         <button
-          class={["btn", holding === cal.hold && "primary"]}
+          class={["btn", "hold", held && "primary", active && !held && "next"]}
           onclick={() => toggleHold(cal)}
         >
-          {holding === cal.hold
+          {held
             ? $i18n.t("setupWizardPitchHolding", { 1: heldAt[cal.key] })
             : $i18n.t("setupWizardPitchHold", { 1: heldAt[cal.key] })}
         </button>
@@ -274,7 +291,7 @@
         {/if}
       </div>
       <div class="actions">
-        <label class="measure">
+        <label class={["measure", held && !canApply && "next"]}>
           <span>{$i18n.t("setupWizardPitchMeasured")}</span>
           <NumberInput
             min="1"
@@ -285,10 +302,8 @@
           <span class="muted">°</span>
         </label>
         <button
-          class="btn"
-          disabled={holding !== cal.hold ||
-            heldAt[cal.key] !== TEST_DEGREES ||
-            measured[cal.key] === TEST_DEGREES}
+          class={["btn", canApply && "primary", canApply && "next"]}
+          disabled={!canApply}
           onclick={() => applyMeasured(cal)}
         >
           {$i18n.t("setupWizardPitchApply")}
@@ -404,6 +419,43 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    padding: 2px 6px;
+    border-radius: var(--radius-md);
+  }
+
+  /* Two pictures side by side, wrapping under each other when narrow. */
+  .pictures {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .btn.hold {
+    min-width: 10rem;
+  }
+
+  /* The control to use next. */
+  .next {
+    animation: next-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes next-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+    50% {
+      box-shadow: 0 0 0 4px var(--color-accent-soft);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .next {
+      animation: none;
+      box-shadow: 0 0 0 3px var(--color-accent-soft);
+    }
   }
 
   .angle {
