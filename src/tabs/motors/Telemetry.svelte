@@ -20,6 +20,11 @@
   import { i18n } from "@/js/i18n.js";
 
   import EscWiringDetectWizard from "./EscWiringDetectWizard.svelte";
+  import {
+    applyProgrammingWiring,
+    needsHalfDuplexForProgramming,
+    programmingPinSwap,
+  } from "./escProgrammingWiring.js";
   import motorState from "./state.svelte.js";
 
   let { onSaveRequested, hasUnsavedChanges, armed } = $props();
@@ -32,6 +37,17 @@
     const instance = wizardInstance;
     wizardInstance = null;
     unmount(instance);
+  }
+
+  // Choosing a protocol whose ESC is programmed over the telemetry wire sets
+  // the programming wiring, as the setup wizard does. Only on a change, so a
+  // wiring saved on purpose for an already chosen protocol is left alone.
+  function onChangeProtocol(event) {
+    const protocol = Number(event.target.value);
+    FC.ESC_SENSOR_CONFIG.protocol = protocol;
+    if (needsHalfDuplexForProgramming(protocol)) {
+      applyProgrammingWiring(FC.ESC_SENSOR_CONFIG, FC.CONFIG.targetName);
+    }
   }
 
   function onClickDetectWiring() {
@@ -50,6 +66,10 @@
     wizardInstance = mount(EscWiringDetectWizard, {
       target: document.body,
       props: {
+        needsHalfDuplex: needsHalfDuplexForProgramming(
+          FC.ESC_SENSOR_CONFIG.protocol,
+        ),
+        programmingPinSwap: programmingPinSwap(FC.CONFIG.targetName),
         onDetected: (halfDuplex, pinSwap) => {
           applied = true;
           FC.ESC_SENSOR_CONFIG.half_duplex = halfDuplex;
@@ -115,7 +135,8 @@
           {/snippet}
           <select
             id="esc-telemetry-protocol"
-            bind:value={FC.ESC_SENSOR_CONFIG.protocol}
+            value={FC.ESC_SENSOR_CONFIG.protocol}
+            onchange={onChangeProtocol}
           >
             {#each motorState.telemetryProtocols as proto, index (index)}
               {#if proto}

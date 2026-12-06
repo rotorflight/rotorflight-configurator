@@ -1577,6 +1577,9 @@
     "setupWizardEscProgrammableNote": {
         "message": "This ESC is programmed over the telemetry wire, so it needs half-duplex telemetry; pin swap is set too, except on an F4 board. Both take effect with the restart. Not yet tested on a real ESC for this wiring."
     },
+    "setupWizardEscProgrammableNoHalfDuplex": {
+        "message": "This ESC is programmed over the telemetry wire, which needs half-duplex telemetry. Half-duplex is off: the ESC still sends telemetry, but it can't be programmed. Use Half-Duplex switches it on, and pin swap too, except on an F4 board; both take effect with the restart."
+    },
     "setupWizardEscProtocolHelp": {
         "message": "The ESC's brand or telemetry protocol."
     },
@@ -6256,6 +6259,12 @@
     },
     "motorsEscWiringDetectSuccess": {
         "message": "Signal found — Half-Duplex: $1, Pin Swap: $2. Save and reboot to keep it, or Close to discard and restore the previous setting."
+    },
+    "motorsEscWiringDetectTelemetryOnly": {
+        "message": "Telemetry found — Half-Duplex: $1, Pin Swap: $2. This ESC is programmed over the telemetry wire, which needs half-duplex, so it can't be programmed with this wiring. Use Half-Duplex saves the programming wiring and reboots; run the detection again afterwards to confirm it."
+    },
+    "motorsEscWiringDetectUseHalfDuplex": {
+        "message": "Use Half-Duplex"
     },
     "motorsEscWiringDetectFailed": {
         "message": "No valid frame found on any wiring combination for this protocol. Make sure the ESC(s) are powered and outputting telemetry, check the protocol selection and connections, then try again."

@@ -16,8 +16,12 @@
     VCP_PORT_IDENTIFIER,
     getPortFunc,
   } from "@/tabs/configuration/util.js";
-  import { listManufacturers } from "@/tabs/esc_programming/manufacturers/index.js";
   import EscWiringDetectWizard from "@/tabs/motors/EscWiringDetectWizard.svelte";
+  import {
+    applyProgrammingWiring,
+    needsHalfDuplexForProgramming,
+    programmingPinSwap,
+  } from "@/tabs/motors/escProgrammingWiring.js";
   import motorState from "@/tabs/motors/state.svelte.js";
 
   import EscArt from "./EscArt.svelte";
@@ -201,24 +205,22 @@
     }
   }
 
-  // A protocol with a parameter family in the ESC Programming tab (#534): its ESC needs
-  // half-duplex telemetry to be programmed, as the EdgeTX suite sets it when the type is chosen.
-  function isProgrammable(index) {
-    return listManufacturers().some((m) =>
-      m.escSensorProtocolIds?.includes(index),
-    );
-  }
-
-  // The board is read from the target name. Pin swap is set on a board that allows it and
-  // cleared on an F4 board, where it is not possible, so an earlier "on" is not kept. With no
-  // known target, pin swap is left alone rather than guessed.
+  // A protocol whose ESC is programmed over the telemetry wire (#534): it needs half-duplex
+  // telemetry to be programmed, as the EdgeTX suite sets it when the type is chosen. Pin swap
+  // follows the board (see escProgrammingWiring.js).
   function setProtocol(index) {
     FC.ESC_SENSOR_CONFIG.protocol = index;
-    if (isProgrammable(index)) {
-      FC.ESC_SENSOR_CONFIG.half_duplex = true;
-      const target = FC.CONFIG.targetName ?? "";
-      if (target !== "") FC.ESC_SENSOR_CONFIG.pinswap = !/F4/i.test(target);
+    if (needsHalfDuplexForProgramming(index)) {
+      applyProgrammingWiring(FC.ESC_SENSOR_CONFIG, FC.CONFIG.targetName);
     }
+    markChanged();
+  }
+
+  // The protocol was already saved with half-duplex off, so choosing it again changes nothing.
+  // The ESC still sends telemetry, but it can't be programmed: offered, not forced, as that
+  // wiring may be on purpose.
+  function useProgrammingWiring() {
+    applyProgrammingWiring(FC.ESC_SENSOR_CONFIG, FC.CONFIG.targetName);
     markChanged();
   }
 
@@ -293,6 +295,10 @@
     detectInstance = mount(EscWiringDetectWizard, {
       target: document.body,
       props: {
+        needsHalfDuplex: needsHalfDuplexForProgramming(
+          FC.ESC_SENSOR_CONFIG.protocol,
+        ),
+        programmingPinSwap: programmingPinSwap(FC.CONFIG.targetName),
         onDetected: (halfDuplex, pinSwap) => {
           applied = true;
           FC.ESC_SENSOR_CONFIG.half_duplex = halfDuplex;
@@ -375,8 +381,19 @@
         </select>
         <span class="muted">{$i18n.t("setupWizardEscProtocolHelp")}</span>
       </div>
-      {#if isProgrammable(FC.ESC_SENSOR_CONFIG.protocol)}
-        <div class="note">{$i18n.t("setupWizardEscProgrammableNote")}</div>
+      {#if needsHalfDuplexForProgramming(FC.ESC_SENSOR_CONFIG.protocol)}
+        {#if FC.ESC_SENSOR_CONFIG.half_duplex}
+          <div class="note">{$i18n.t("setupWizardEscProgrammableNote")}</div>
+        {:else}
+          <div class="note">
+            <p>{$i18n.t("setupWizardEscProgrammableNoHalfDuplex")}</p>
+            <div class="actions">
+              <button class="btn" onclick={useProgrammingWiring}>
+                {$i18n.t("motorsEscWiringDetectUseHalfDuplex")}
+              </button>
+            </div>
+          </div>
+        {/if}
       {/if}
     {/if}
   {/if}
@@ -697,6 +714,10 @@
 
   .btn.primary {
     @extend %button-primary;
+  }
+
+  .note .actions {
+    margin-top: 8px;
   }
 
   select {
