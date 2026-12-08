@@ -54,6 +54,17 @@
     },
     {
       "type": "pr",
+      "name": "556",
+      "path": "./pr/556/",
+      "branch": "presets-ux",
+      "date": "2026-12-08T10:12:56Z",
+      "number": 556,
+      "title": "Rework the Presets tab layout and apply flow",
+      "url": "https://github.com/rotorflight/rotorflight-configurator/pull/556",
+      "draft": false
+    },
+    {
+      "type": "pr",
       "name": "544",
       "path": "./pr/544/",
       "branch": "feat/notch-filter-response",

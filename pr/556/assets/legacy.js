@@ -1,0 +1,1 @@
+import{wt as e}from"./client.js";e();
