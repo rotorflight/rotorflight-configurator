@@ -15,7 +15,21 @@
   // docs/rx-wiring-autodetect-design.md for the underlying mechanism) - kept
   // as a separate component rather than a shared one since the wire shape
   // genuinely differs (no `inverted` field, 4 combos not 8).
-  let { onDetected, onButtonDisabled, onClose, onSaveRequested } = $props();
+  //
+  // needsHalfDuplex: the saved protocol's ESC is programmed over the telemetry
+  // wire (see escProgrammingWiring.js). Such an ESC also sends telemetry with
+  // half-duplex off, and the firmware's trial keeps the first wiring that
+  // delivers frames, so a result without half-duplex is reported as
+  // telemetry-only and the programming wiring is offered instead.
+  // programmingPinSwap: pin swap for that wiring, or null to keep the found one.
+  let {
+    onDetected,
+    onButtonDisabled,
+    onClose,
+    onSaveRequested,
+    needsHalfDuplex = false,
+    programmingPinSwap = null,
+  } = $props();
 
   // Keep in sync with rotorflight-firmware's sensors/esc_sensor.h
   // escSensorTrialState_e.
@@ -36,6 +50,8 @@
   let wizardProgress = $state(0);
   let canRetry = $state(false);
   let canSave = $state(false);
+  let telemetryOnly = $state(false);
+  let foundPinSwap = false;
   // Small diagnostic line - see rotorflight-firmware's escSensorTrialStatus_t
   // for the extra fields this reads. Useful for any future bench-test report
   // without needing devtools open: whether the FC-side trial is actually
@@ -97,6 +113,7 @@
     wizardProgress = progressPercent;
     canRetry = retry;
     canSave = save;
+    telemetryOnly = false;
   }
 
   function clearPoll() {
@@ -205,12 +222,16 @@
       // action.
       setWizard(
         "motorsEscWiringDetectWizardStep2",
-        "motorsEscWiringDetectSuccess",
+        needsHalfDuplex && !halfDuplex
+          ? "motorsEscWiringDetectTelemetryOnly"
+          : "motorsEscWiringDetectSuccess",
         100,
         [yesNo(halfDuplex), yesNo(pinSwap)],
         false,
         true,
       );
+      telemetryOnly = needsHalfDuplex && !halfDuplex;
+      foundPinSwap = Boolean(pinSwap);
       return;
     }
 
@@ -267,6 +288,14 @@
     dialogEl.close();
   }
 
+  // Telemetry-only result: save the programming wiring instead of the found
+  // one. It is not confirmed by this trial; after the reboot the trial starts
+  // at it, so running the detection again shows whether it delivers telemetry.
+  function onClickUseHalfDuplex() {
+    onDetected(true, programmingPinSwap ?? foundPinSwap);
+    onClickSaveReboot();
+  }
+
   // Single source of truth for "this wizard is done" - a native <dialog>
   // fires `close` whether it was closed via our own dialogEl.close() calls
   // or the browser's own dismissal paths (Escape, backdrop click), which
@@ -318,8 +347,16 @@
       {$i18n.t("motorsEscWiringDetectWizardClose")}
     </button>
     {#if canSave}
-      <button class="btn btn-primary" onclick={onClickSaveReboot}>
+      <button
+        class={["btn", !telemetryOnly && "btn-primary"]}
+        onclick={onClickSaveReboot}
+      >
         {$i18n.t("buttonSaveReboot")}
+      </button>
+    {/if}
+    {#if telemetryOnly}
+      <button class="btn btn-primary" onclick={onClickUseHalfDuplex}>
+        {$i18n.t("motorsEscWiringDetectUseHalfDuplex")}
       </button>
     {/if}
   </div>
