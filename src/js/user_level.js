@@ -26,8 +26,9 @@ const BEGINNER_TABS = [
   "cli",
 ];
 
-// Tabs only Advanced shows.
-const ADVANCED_TABS = ["adjustments", "beepers", "sensors"];
+// Tabs only Advanced shows. Adjustments stays in Intermediate: it was
+// always shown before the user levels, and pilots tune with it.
+const ADVANCED_TABS = ["beepers", "sensors"];
 
 export function loadUserLevel() {
   let level = config.userLevel;
