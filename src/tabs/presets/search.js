@@ -4,14 +4,20 @@
  * @typedef {import("@/js/presets/source/preset_instance.js").default} PresetInstance
  *
  * @typedef {object} SearchParams
- * @property {string[]} categories
+ * @property {string} category - "" for every category
  * @property {string[]} keywords
  * @property {string[]} authors
- * @property {string[]} firmwareVersions
  * @property {string[]} status
  * @property {string} searchString
+ * @property {boolean} starredOnly
+ * @property {?string} boardName - only presets for every board or this one
+ * @property {?string[]} firmwareVersions - only presets for one of these
+ *
+ * @typedef {{ preset: PresetData, source: Source }} Entry
+ *
+ * @typedef {object} Tracker
+ * @property {(viewUrl: string) => ?{ lastPickDate: number, starred: boolean }} find
  */
-import { FC } from "@/js/fc.svelte.js";
 
 export const MAX_PRESETS_SHOWN = 60;
 
@@ -33,6 +39,15 @@ export function uniqueValues(sources, extractor) {
 }
 
 /**
+ * The preset firmware versions ("4.5") the FC version ("4.5.1") belongs to.
+ * @param {string[]} versions
+ * @param {string} fcVersion
+ */
+export function matchingFirmwareVersions(versions, fcVersion) {
+  return versions.filter((v) => fcVersion?.startsWith(v));
+}
+
+/**
  * @param {PresetData} preset
  * @param {Source} source
  * @param {PresetInstance[]} picked
@@ -45,6 +60,24 @@ export function isPicked(preset, source, picked) {
   );
 }
 
+/** @param {Entry} entry */
+export function viewLink({ preset, source }) {
+  return source.metadata.viewUrl + preset.fullPath;
+}
+
+/**
+ * "board" when the preset names the FC's board, "any" when it names none,
+ * "other" when it is for other boards only.
+ * @param {PresetData} preset
+ * @param {?string} boardName
+ */
+export function boardFit(preset, boardName) {
+  if (!preset.board_name?.length) {
+    return "any";
+  }
+  return boardName && preset.board_name.includes(boardName) ? "board" : "other";
+}
+
 function intersects(wanted, values) {
   return (
     wanted.length === 0 ||
@@ -52,102 +85,134 @@ function intersects(wanted, values) {
   );
 }
 
+function normalise(text) {
+  return text.toLowerCase().replaceAll("''", '"');
+}
+
 function matchesSearchString(preset, searchString) {
   if (!searchString) {
     return true;
   }
-  const haystack = [
-    preset.description,
-    (preset.keywords ?? []).join(" "),
-    preset.title,
-    preset.author,
-    (preset.firmware_version ?? []).join(" "),
-    preset.category,
-  ]
-    .join("\n")
-    .toLowerCase()
-    .replace("''", '"');
-  return searchString
-    .toLowerCase()
-    .replace("''", '"')
-    .split(" ")
+  const haystack = normalise(
+    [
+      preset.title,
+      preset.author,
+      preset.category,
+      preset.status,
+      (preset.keywords ?? []).join(" "),
+      (preset.firmware_version ?? []).join(" "),
+      (preset.board_name ?? []).join(" "),
+    ].join("\n"),
+  );
+  return normalise(searchString)
+    .split(/\s+/)
     .every((word) => haystack.includes(word));
 }
 
-function matchesBoardName(preset) {
-  if (preset.board_name === undefined || FC.CONFIG.boardName == "") {
-    return true;
-  }
-  return preset.board_name.includes(FC.CONFIG.boardName);
-}
-
 /**
- * @param {PresetData} preset
- * @param {?SearchParams} params
+ * The filters other than the board and the firmware version.
+ * @param {Entry} entry
+ * @param {SearchParams} params
+ * @param {Tracker} tracker
  */
-function matches(preset, params) {
-  if (params == null || preset.hidden) {
-    return false;
-  }
+function matchesFilters(entry, params, tracker) {
+  const { preset } = entry;
   const authors = params.authors.map((a) => a.toLowerCase());
   return (
+    !preset.hidden &&
+    (!params.category || preset.category === params.category) &&
     (params.status.length === 0 || params.status.includes(preset.status)) &&
-    (params.categories.length === 0 ||
-      params.categories.includes(preset.category)) &&
     intersects(params.keywords, preset.keywords) &&
     (authors.length === 0 ||
       (preset.author !== undefined &&
         authors.includes(preset.author.toLowerCase()))) &&
-    intersects(params.firmwareVersions, preset.firmware_version) &&
-    matchesSearchString(preset, params.searchString) &&
-    matchesBoardName(preset)
+    (!params.starredOnly || !!tracker.find(viewLink(entry))?.starred) &&
+    matchesSearchString(preset, params.searchString)
   );
 }
 
 /**
- * Presets matching the search (plus the already picked ones, and the one
- * with `hash`), recently picked first, then by priority.
+ * @param {PresetData} preset
+ * @param {SearchParams} params
+ */
+function matchesBoard(preset, params) {
+  return (
+    params.boardName == null || boardFit(preset, params.boardName) !== "other"
+  );
+}
+
+/**
+ * @param {PresetData} preset
+ * @param {SearchParams} params
+ */
+function matchesFirmware(preset, params) {
+  return (
+    params.firmwareVersions == null ||
+    intersects(params.firmwareVersions, preset.firmware_version)
+  );
+}
+
+/**
+ * Presets matching the search, plus the picked ones. Starred presets come
+ * first, then the recently applied ones, then by priority.
+ *
+ * `hiddenByBoard` and `hiddenByFirmware` count the presets that match
+ * everything else but are left out for being for another board or another
+ * firmware version.
  *
  * @param {Source[]} sources
- * @param {?SearchParams} params
+ * @param {SearchParams} params
  * @param {PresetInstance[]} picked
- * @param {{ find: (viewUrl: string) => ?{ lastPickDate: number } }} tracker
- * @param {string} [hash]
- * @returns {{ preset: PresetData, source: Source }[]}
+ * @param {Tracker} tracker
+ * @returns {{ entries: Entry[], hiddenByBoard: number, hiddenByFirmware: number }}
  */
-export function searchPresets(sources, params, picked, tracker, hash = "") {
-  const result = [];
+export function searchPresets(sources, params, picked, tracker) {
+  const entries = [];
   const seen = new Set();
+  let hiddenByBoard = 0;
+  let hiddenByFirmware = 0;
 
   for (const source of sources) {
     for (const preset of source.index.presets) {
       if (seen.has(preset.hash)) {
         continue;
       }
-      if (
-        matches(preset, params) ||
-        isPicked(preset, source, picked) ||
-        (hash !== "" && hash === preset.hash)
-      ) {
-        result.push({ preset, source });
-        seen.add(preset.hash);
+      seen.add(preset.hash);
+      const entry = { preset, source };
+      if (isPicked(preset, source, picked)) {
+        entries.push(entry);
+        continue;
+      }
+      if (!matchesFilters(entry, params, tracker)) {
+        continue;
+      }
+      const board = matchesBoard(preset, params);
+      const firmware = matchesFirmware(preset, params);
+      if (board && firmware) {
+        entries.push(entry);
+      } else if (firmware) {
+        hiddenByBoard++;
+      } else if (board) {
+        hiddenByFirmware++;
       }
     }
   }
 
-  const lastPick = (entry) =>
-    tracker.find(entry.source.metadata.viewUrl + entry.preset.fullPath)
-      ?.lastPickDate;
+  const rank = (entry) => {
+    const tracked = tracker.find(viewLink(entry));
+    return [tracked?.starred ? 1 : 0, tracked?.lastPickDate ?? 0];
+  };
 
-  return result.sort((a, b) => {
-    const pickA = lastPick(a);
-    const pickB = lastPick(b);
-    if (pickA && pickB) {
-      return pickB - pickA;
-    }
-    if (pickA || pickB) {
-      return pickA ? -1 : 1;
-    }
-    return a.preset.priority > b.preset.priority ? -1 : 1;
+  entries.sort((a, b) => {
+    const [starA, pickA] = rank(a);
+    const [starB, pickB] = rank(b);
+    return (
+      starB - starA ||
+      pickB - pickA ||
+      (b.preset.priority ?? 0) - (a.preset.priority ?? 0) ||
+      a.preset.title.localeCompare(b.preset.title)
+    );
   });
+
+  return { entries, hiddenByBoard, hiddenByFirmware };
 }

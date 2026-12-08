@@ -3,18 +3,25 @@
  */
 import { config } from "@/js/config.svelte.ts";
 
-const MAX_TRACKED_PRESETS_COUNT = 50;
+// Presets only remembered as applied; starred ones are always kept.
+const MAX_RECENT_PRESETS_COUNT = 50;
 
 export class TrackedPreset {
   viewURL = "";
+  /** When it was last applied (0 if never). */
   lastPickDate = 0;
+  starred = false;
 
   constructor(viewURL) {
     this.viewURL = viewURL;
-    this.lastPickDate = Date.now();
   }
 }
 
+/**
+ * The presets the pilot starred and the ones they applied, by view URL.
+ * Entries stored before stars and history were split have no `starred`
+ * field; they were shown with a star, so they stay starred.
+ */
 export default class PresetTracker {
   /**
    * @type {TrackedPreset[]}
@@ -22,68 +29,61 @@ export default class PresetTracker {
   #trackedPresets;
 
   constructor() {
-    this.#trackedPresets = [];
-    this.#loadFromStorage();
+    this.#trackedPresets = (config.trackedPresets ?? []).map((stored) => {
+      const preset = new TrackedPreset(stored.viewURL);
+      preset.lastPickDate = stored.lastPickDate ?? 0;
+      preset.starred = stored.starred ?? true;
+      return preset;
+    });
   }
 
-  #sort() {
-    this.#trackedPresets.sort((a, b) => a.lastPickDate - b.lastPickDate);
-  }
-
-  #prune() {
-    this.#trackedPresets.splice(
-      MAX_TRACKED_PRESETS_COUNT + 1,
-      this.#trackedPresets.length,
+  #save() {
+    // newest first; keep every starred preset and the most recent others
+    this.#trackedPresets.sort((a, b) => b.lastPickDate - a.lastPickDate);
+    let recent = 0;
+    this.#trackedPresets = this.#trackedPresets.filter(
+      (preset) =>
+        preset.starred ||
+        (preset.lastPickDate > 0 && ++recent <= MAX_RECENT_PRESETS_COUNT),
     );
+    config.trackedPresets = this.#trackedPresets.map((preset) => ({
+      viewURL: preset.viewURL,
+      lastPickDate: preset.lastPickDate,
+      starred: preset.starred,
+    }));
   }
 
-  #loadFromStorage() {
-    this.#trackedPresets = config.trackedPresets;
-  }
-
-  #saveToStorage() {
-    config.trackedPresets = this.#trackedPresets;
+  #findOrAdd(viewURL) {
+    let preset = this.find(viewURL);
+    if (!preset) {
+      preset = new TrackedPreset(viewURL);
+      this.#trackedPresets.push(preset);
+    }
+    return preset;
   }
 
   /**
-   * Adds a preset to be tracked. If the preset is already being tracked, it will update its last pick date.
-   * @param {string} viewURL - The full path (viewURL) of the preset to be tracked.
-   * @returns {TrackedPreset}
+   * Remembers that a preset was applied now.
+   * @param {string} viewURL
    */
-  add(viewURL) {
-    let trackedPreset = this.find(viewURL);
-
-    if (!trackedPreset) {
-      trackedPreset = new TrackedPreset(viewURL);
-      this.#trackedPresets.push(trackedPreset);
-      console.log("Added preset to the tracked list: " + viewURL);
-    }
-
-    trackedPreset.lastPickDate = Date.now();
-    this.#sort();
-    this.#prune();
-    this.#saveToStorage();
-
-    return trackedPreset;
+  markApplied(viewURL) {
+    this.#findOrAdd(viewURL).lastPickDate = Date.now();
+    this.#save();
   }
 
   /**
-   * Removes a preset from being0 tracked.
-   * @param {string} viewURL - The full path of the preset to be tracked.
+   * @param {string} viewURL
+   * @param {boolean} starred
    */
-  remove(viewURL) {
-    const index = this.#trackedPresets.findIndex(
-      (trackedPreset) => trackedPreset.viewURL === viewURL,
-    );
-
-    if (index >= 0) {
-      this.#trackedPresets.splice(index, 1);
-      this.#sort();
-      this.#prune();
-      this.#saveToStorage();
-    }
+  setStarred(viewURL, starred) {
+    this.#findOrAdd(viewURL).starred = starred;
+    this.#save();
   }
 
+  /**
+   * @param {string} viewURL
+   * @returns {TrackedPreset | undefined}
+   */
   find(viewURL) {
     return this.#trackedPresets.find(
       (trackedPreset) => trackedPreset.viewURL === viewURL,
