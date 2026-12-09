@@ -3,6 +3,7 @@
 
   import MultiSelect from "@/components/MultiSelect.svelte";
   import Page from "@/components/Page.svelte";
+  import Switch from "@/components/Switch.svelte";
   import InfoNote from "@/components/notes/InfoNote.svelte";
   import WarningNote from "@/components/notes/WarningNote.svelte";
 
@@ -25,6 +26,7 @@
   import {
     MAX_PRESETS_SHOWN,
     isPicked,
+    matchingFirmwareVersions,
     searchPresets,
     uniqueValues,
   } from "./search.js";
@@ -58,45 +60,78 @@
   // Presets picked for applying.
   let picked = $state.raw([]);
 
-  // Search filters.
+  // Search filters. The board and firmware toggles narrow the list to
+  // what fits the connected FC.
   let filter = $state({
-    categories: [],
+    category: "",
     keywords: [],
     authors: [],
-    firmwareVersions: [],
     status: [],
   });
   let searchText = $state("");
+  let starredOnly = $state(false);
+  let onlyMyBoard = $state(true);
+  let onlyMyFirmware = $state(true);
+  let showMoreFilters = $state(false);
 
-  const filterFields = [
-    { key: "categories", label: "presetsFilterCategory", maxLabels: 3 },
+  const boardName = FC.CONFIG.boardName ?? "";
+  const fcVersion = FC.CONFIG.flightControllerVersion ?? "";
+
+  const moreFilterFields = [
     { key: "keywords", label: "presetsFilterKeyword", maxLabels: 3 },
     { key: "authors", label: "presetsFilterAuthor", maxLabels: 1 },
-    { key: "firmwareVersions", label: "presetsFilterFirmware", maxLabels: 2 },
     { key: "status", label: "presetsFilterStatus", maxLabels: 2 },
   ];
 
+  const categories = $derived(
+    uniqueValues(sources, (s) => s.index.uniqueValues.category),
+  );
+
   const filterValues = $derived({
-    categories: uniqueValues(sources, (s) => s.index.uniqueValues.category),
     keywords: uniqueValues(sources, (s) => s.index.uniqueValues.keywords),
     authors: uniqueValues(sources, (s) => s.index.uniqueValues.author),
-    firmwareVersions: uniqueValues(
-      sources,
-      (s) => s.index.uniqueValues.firmware_version,
-    ),
     status: uniqueValues(sources, (s) => s.index.settings.PresetStatusEnum),
   });
 
-  const results = $derived(
+  // The preset firmware versions this FC runs; empty when no preset is
+  // made for it yet (then the firmware toggle can't narrow anything).
+  const myFirmwareVersions = $derived(
+    matchingFirmwareVersions(
+      uniqueValues(sources, (s) => s.index.uniqueValues.firmware_version),
+      fcVersion,
+    ),
+  );
+
+  const moreFiltersActive = $derived(
+    moreFilterFields.filter((f) => filter[f.key].length > 0).length,
+  );
+
+  const search = $derived(
     loadState === "ready"
       ? searchPresets(
           sources,
-          { ...filter, searchString: searchText.trim() },
+          {
+            ...filter,
+            searchString: searchText.trim(),
+            starredOnly,
+            boardName: onlyMyBoard && boardName ? boardName : null,
+            firmwareVersions:
+              onlyMyFirmware && myFirmwareVersions.length > 0
+                ? myFirmwareVersions
+                : null,
+          },
           picked,
           tracker,
         )
-      : [],
+      : { entries: [], hiddenByBoard: 0, hiddenByFirmware: 0 },
   );
+  const results = $derived(search.entries);
+
+  function clearFilters() {
+    filter = { category: "", keywords: [], authors: [], status: [] };
+    searchText = "";
+    starredOnly = false;
+  }
 
   // CLI dialog state, and what its save button does.
   let cli = $state({
@@ -111,7 +146,6 @@
   let cliActive = false;
 
   let previewText = $state("");
-  let resetOnPreviewClose = false;
 
   onMount(loadPresets);
 
@@ -130,11 +164,6 @@
     failedRepos = failed.map((s) => s.metadata.name);
     try {
       sources = candidates.filter((s) => !failed.includes(s));
-      const version = FC.CONFIG.flightControllerVersion;
-      filter.firmwareVersions = uniqueValues(
-        sources,
-        (s) => s.index.uniqueValues.firmware_version,
-      ).filter((v) => version.startsWith(v));
       loadState = "ready";
     } catch (err) {
       console.error(err);
@@ -147,9 +176,23 @@
   }
 
   async function onCardClick({ preset, source }) {
+    const existing = picked.find(
+      (pi) =>
+        pi.presetData.hash === preset.hash &&
+        pi.sourceMetadata.rawUrl === source.rawUrl,
+    );
+    if (existing) {
+      await presetDialog.show(source, existing, { edit: true });
+      picked = [...picked];
+      return;
+    }
     const instance = new PresetInstance(source.metadata, preset);
-    if (await presetDialog.show(source, instance, true)) {
+    const action = await presetDialog.show(source, instance);
+    if (action === "add") {
       picked = [...picked, instance];
+    } else if (action === "apply") {
+      // applies this preset alone; the list stays for later
+      applyPresets([instance], false);
     }
   }
 
@@ -159,7 +202,7 @@
       (s) => s.rawUrl === instance.sourceMetadata.rawUrl,
     );
     if (source) {
-      await presetDialog.show(source, instance, true);
+      await presetDialog.show(source, instance, { edit: true });
     }
   }
 
@@ -175,30 +218,30 @@
   }
 
   function onReviewApply() {
-    for (const instance of picked) {
-      if (instance.sourceMetadata) {
-        tracker.add(instance.viewLink);
-      }
-    }
-    showPreview(pickedCli(), false);
+    applyPresets(picked, true);
   }
 
-  function pickedCli() {
-    return picked
+  // What the CLI preview runs: the presets to mark as applied, and whether
+  // the list of picked presets is emptied once they are run.
+  let applying = [];
+  let clearListOnRun = false;
+
+  /** Shows the CLI of `instances` for a last check before running it. */
+  function applyPresets(instances, clearList) {
+    applying = instances;
+    clearListOnRun = clearList;
+    showPreview(cliOf(instances));
+  }
+
+  function cliOf(instances) {
+    return instances
       .flatMap((pi) => pi.renderedCliArr)
       .filter((command) => command.trim() !== "");
   }
 
-  function showPreview(commands, resetOnClose) {
+  function showPreview(commands) {
     previewText = commands.join("\n");
-    resetOnPreviewClose = resetOnClose;
     snippetDialog.showModal();
-  }
-
-  function onPreviewClose() {
-    if (resetOnPreviewClose) {
-      resetPicked();
-    }
   }
 
   async function onBackupLoad() {
@@ -209,10 +252,9 @@
       });
       if (!file) return;
 
-      const instance = new PresetInstance();
-      instance.renderedCliArr = file.content.split("\n");
-      picked = [...picked, instance];
-      showPreview(pickedCli(), true);
+      applying = [];
+      clearListOnRun = false;
+      showPreview(cliOf([{ renderedCliArr: file.content.split("\n") }]));
     } catch (err) {
       console.error("Failed to load config", err);
     }
@@ -260,8 +302,17 @@
 
   async function onExecuteSnippet() {
     const commands = previewText;
-    resetOnPreviewClose = false;
     snippetDialog.close();
+
+    for (const instance of applying) {
+      if (instance.sourceMetadata) {
+        tracker.markApplied(instance.viewLink);
+      }
+    }
+    if (clearListOnRun) {
+      resetPicked();
+    }
+    applying = [];
 
     openCli($i18n.t("presetsApplyingPresets"));
     await activateCli();
@@ -395,7 +446,7 @@
     disabled={picked.length === 0}
     onclick={() => reviewDialog.show()}
   >
-    {$i18n.t("presetsButtonReview")}
+    {$i18n.t("presetsApplyList")}
     {#if picked.length > 0}<span class="count">{picked.length}</span>{/if}
   </button>
 {/snippet}
@@ -418,6 +469,9 @@
         <div class="backup-warning">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
           <span>{@html $i18n.t("presetsWarningBackup")}</span>
+          <button class="btn" onclick={() => onBackupSave("diff")}>
+            {$i18n.t("presetsBackupNow")}
+          </button>
           <button class="btn" onclick={onHideBackupWarning}>
             {$i18n.t("presetsDontShowAgain")}
           </button>
@@ -434,34 +488,135 @@
       </div>
     {:else}
       <div class="search">
-        <div class="filters">
-          {#each filterFields as field (field.key)}
-            <label class="filter">
-              <span>{$i18n.t(field.label)}</span>
-              <MultiSelect
-                items={filterValues[field.key].map((v) => ({
-                  value: v,
-                  label: v,
-                }))}
-                bind:selected={filter[field.key]}
-                placeholder={$i18n.t("dropDownFilterDisabled")}
-                maxLabels={field.maxLabels}
-              />
-            </label>
+        <div class="search-row">
+          <div class="search-field">
+            <em class="fas fa-search"></em>
+            <input
+              type="search"
+              bind:value={searchText}
+              placeholder={$i18n.t("presetsSearchPlaceholder")}
+            />
+          </div>
+          <button
+            class="btn"
+            class:active={showMoreFilters || moreFiltersActive > 0}
+            aria-expanded={showMoreFilters}
+            onclick={() => (showMoreFilters = !showMoreFilters)}
+          >
+            <span class="fas fa-sliders-h"></span>
+            {$i18n.t("presetsMoreFilters")}
+            {#if moreFiltersActive > 0}<span class="count"
+                >{moreFiltersActive}</span
+              >{/if}
+          </button>
+        </div>
+
+        <div
+          class="chips"
+          role="group"
+          aria-label={$i18n.t("presetsFilterCategory")}
+        >
+          <button
+            class="chip"
+            aria-pressed={filter.category === "" && !starredOnly}
+            onclick={() => {
+              filter.category = "";
+              starredOnly = false;
+            }}
+          >
+            {$i18n.t("presetsAll")}
+          </button>
+          <button
+            class="chip"
+            aria-pressed={starredOnly}
+            onclick={() => (starredOnly = !starredOnly)}
+          >
+            <span class="fas fa-star"></span>
+            {$i18n.t("presetsStarred")}
+          </button>
+          <span class="chip-divider"></span>
+          {#each categories as category (category)}
+            <button
+              class="chip"
+              aria-pressed={filter.category === category}
+              onclick={() =>
+                (filter.category =
+                  filter.category === category ? "" : category)}
+            >
+              {$i18n.exists(`presetsCategory_${category}`)
+                ? $i18n.t(`presetsCategory_${category}`)
+                : category}
+            </button>
           {/each}
         </div>
-        <div class="search-field">
-          <em class="fas fa-search"></em>
-          <input
-            type="text"
-            bind:value={searchText}
-            placeholder={$i18n.t("presetsSearchPlaceholder")}
-          />
+
+        {#if showMoreFilters}
+          <div class="filters">
+            {#each moreFilterFields as field (field.key)}
+              <label class="filter">
+                <span>{$i18n.t(field.label)}</span>
+                <MultiSelect
+                  items={filterValues[field.key].map((v) => ({
+                    value: v,
+                    label: v,
+                  }))}
+                  bind:selected={filter[field.key]}
+                  placeholder={$i18n.t("dropDownFilterDisabled")}
+                  maxLabels={field.maxLabels}
+                />
+              </label>
+            {/each}
+          </div>
+        {/if}
+
+        <div class="fit-row">
+          {#if boardName}
+            <label class="toggle">
+              <Switch bind:checked={onlyMyBoard} />
+              <span>{$i18n.t("presetsOnlyMyBoard", { board: boardName })}</span>
+            </label>
+          {/if}
+          {#if myFirmwareVersions.length > 0}
+            <label class="toggle">
+              <Switch bind:checked={onlyMyFirmware} />
+              <span
+                >{$i18n.t("presetsOnlyMyFirmware", {
+                  version: myFirmwareVersions.join(", "),
+                })}</span
+              >
+            </label>
+          {:else if fcVersion}
+            <span class="fit-note">
+              <span class="fas fa-info-circle"></span>
+              {$i18n.t("presetsNoneForFirmware", { version: fcVersion })}
+            </span>
+          {/if}
         </div>
       </div>
 
+      <div class="summary">
+        <span>{$i18n.t("presetsCount", { count: results.length })}</span>
+        {#if search.hiddenByBoard > 0}
+          <button class="link" onclick={() => (onlyMyBoard = false)}>
+            {$i18n.t("presetsHiddenBoard", { count: search.hiddenByBoard })}
+          </button>
+        {/if}
+        {#if search.hiddenByFirmware > 0}
+          <button class="link" onclick={() => (onlyMyFirmware = false)}>
+            {$i18n.t("presetsHiddenFirmware", {
+              count: search.hiddenByFirmware,
+            })}
+          </button>
+        {/if}
+      </div>
+
       {#if results.length === 0}
-        <p class="empty">{$i18n.t("presetsNoPresetsFound")}</p>
+        <div class="empty">
+          <p>{$i18n.t("presetsNoPresetsFound")}</p>
+          <button class="btn" onclick={clearFilters}>
+            {$i18n.t("presetsClearFilters")}
+          </button>
+        </div>
       {:else}
         <div class="grid">
           {#each results.slice(0, MAX_PRESETS_SHOWN) as entry (entry.preset.hash)}
@@ -469,6 +624,8 @@
               preset={entry.preset}
               source={entry.source}
               {tracker}
+              {boardName}
+              showSource={sources.length > 1}
               picked={isPicked(entry.preset, entry.source, picked)}
               onclick={() => onCardClick(entry)}
             />
@@ -481,7 +638,11 @@
     {/if}
   </div>
 
-  <PresetDialog bind:this={presetDialog} {tracker} />
+  <PresetDialog
+    bind:this={presetDialog}
+    {tracker}
+    showSource={sources.length > 1}
+  />
   <SourcesDialog bind:this={sourcesDialog} bind:sources={sourcesMetadata} />
   <ReviewDialog
     bind:this={reviewDialog}
@@ -497,13 +658,10 @@
     onclose={onCliClose}
   />
 
-  <dialog
-    class="snippet-dialog"
-    bind:this={snippetDialog}
-    onclose={onPreviewClose}
-  >
+  <dialog class="snippet-dialog" bind:this={snippetDialog}>
     <h3>{$i18n.t("presetsCliConfirmationDialogTitle")}</h3>
     <InfoNote message="cliConfirmSnippetNote" />
+    <WarningNote message="presetsSaveRebootNote" />
     <textarea rows="20" bind:value={previewText}></textarea>
     <div class="buttons">
       <button class="btn" onclick={() => snippetDialog.close()}>
@@ -552,7 +710,7 @@
   .presets {
     display: flex;
     flex-direction: column;
-    gap: var(--section-gap);
+    gap: 12px;
     padding-top: var(--section-gap);
   }
 
@@ -577,10 +735,103 @@
     box-shadow: var(--shadow-xs);
   }
 
+  .search-row {
+    display: flex;
+    gap: 8px;
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .active {
+      color: var(--color-accent-text);
+    }
+  }
+
+  .search-field {
+    position: relative;
+    flex-grow: 1;
+
+    em {
+      position: absolute;
+      top: 50%;
+      left: 10px;
+      transform: translateY(-50%);
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+    }
+
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      height: 2rem;
+      padding-left: 30px;
+      font-size: 0.85rem;
+    }
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 11px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 999px;
+    background-color: var(--color-surface);
+    cursor: pointer;
+    transition:
+      background-color var(--animation-speed),
+      border-color var(--animation-speed);
+
+    .fa-star {
+      color: var(--color-signal);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-border-accent);
+      }
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--color-accent-text);
+      border-color: var(--color-accent-500);
+      background-color: var(--color-accent-soft);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--color-focus-ring);
+    }
+  }
+
+  .chip-divider {
+    width: 1px;
+    height: 1.1rem;
+    margin: 0 2px;
+    background-color: var(--color-border-soft);
+  }
+
   .filters {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border-soft);
   }
 
   .filter {
@@ -596,36 +847,71 @@
     }
   }
 
-  .search-field {
-    position: relative;
+  .fit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    font-size: 0.8rem;
 
-    em {
-      position: absolute;
-      top: 50%;
-      left: 10px;
-      transform: translateY(-50%);
-      font-size: 0.75rem;
-      color: var(--color-text-muted);
+    &:empty {
+      display: none;
     }
+  }
 
-    input {
-      width: 100%;
-      height: 2rem;
-      padding-left: 30px;
-      font-size: 0.85rem;
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .fit-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-muted);
+  }
+
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  .link {
+    padding: 0;
+    font: inherit;
+    color: var(--color-accent-text);
+    border: none;
+    background: none;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
     }
   }
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
     gap: 10px;
   }
 
   .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
     margin: 8px 0;
-    text-align: center;
     color: var(--color-text-muted);
+
+    p {
+      margin: 0;
+    }
   }
 
   .load-error {

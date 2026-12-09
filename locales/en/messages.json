@@ -10971,7 +10971,8 @@
         "message": "Execute Presets"
     },
     "presetsButtonReset": {
-        "message": "Reset"
+        "message": "Clear List",
+        "description": "Button that empties the list of presets added for applying"
     },
     "presetsApplyingPresets": {
         "message": "Applying configuration...",
@@ -11097,8 +11098,8 @@
         "description": "Warning message that shows up when we fail to load some repositories"
     },
     "presetsWarningBackup": {
-        "message": "Please make sure you backup your current configuration ('$t(backupDiffAll.message)' button or via CLI if the button is disabled) <strong>before</strong> picking and applying presets. Otherwise there is no way to return to previous configuration after applying presets.",
-        "description": "Warning message that shows up at the top of the presets tab"
+        "message": "Back up your configuration <strong>before</strong> applying presets. Otherwise there is no way back to your previous configuration.",
+        "description": "Note at the top of the presets tab, next to the backup button"
     },
     "presets_sources_dialog_warning": {
         "message": "<span class=\"message-negative\">WARNING!</span> Using third party preset sources could be dangerous.<br/>Make sure you add and use only trusted sources. Malicious or bad preset sources can break your helicopter configuration and potentially harm your devices.",
@@ -11109,7 +11110,7 @@
         "description": "Warning message that shows up at the top of the preset sources dialog"
     },
     "presetsSearchPlaceholder": {
-        "message": "Example: \"OMPHOBBY M5\", or \"OMPHOBBY M7\""
+        "message": "Search by title, author, board or keyword"
     },
     "presetsNoPresetsFound": {
         "message": "No presets found for the given search parameters",
@@ -11128,8 +11129,8 @@
         "description": "Placeholder for the options list dropdown"
     },
     "presetsReviewOptionsWarning": {
-        "message": "Please review the list of options before picking this preset.",
-        "description": "Dialog text to prompt user to review options for the preset"
+        "message": "The author asks you to check these options before applying this preset.",
+        "description": "Note above the options of a preset that asks for them to be reviewed"
     },
     "presetsReviewBeforeApply": {
         "message": "Please review all of the selected presets in the list below. The presets CLI will be applied in the order they are listed. Ensure you have taken a backup of your current configuration before applying the presets."
@@ -11145,6 +11146,120 @@
     },
     "presetsDontShowAgain": {
         "message": "Don't show again"
+    },
+    "presetsInList": {
+        "message": "In list",
+        "description": "Card marker: the preset is in the list to apply"
+    },
+    "presetsStar": {
+        "message": "Star this preset"
+    },
+    "presetsUnstar": {
+        "message": "Remove the star"
+    },
+    "presetsStarred": {
+        "message": "Starred",
+        "description": "Filter chip: only starred presets"
+    },
+    "presetsAll": {
+        "message": "All",
+        "description": "Filter chip: every category"
+    },
+    "presetsFirmwareShort": {
+        "message": "FW {{versions}}",
+        "description": "Firmware versions a preset is for, on a preset card"
+    },
+    "presetsFitsBoard": {
+        "message": "For your board ({{board}})"
+    },
+    "presetsForBoards": {
+        "message": "Other boards: {{boards}}"
+    },
+    "presetsAnyBoard": {
+        "message": "Any board"
+    },
+    "presetsApplied": {
+        "message": "Applied before",
+        "description": "Card marker: the pilot applied this preset before"
+    },
+    "presetsYourFirmware": {
+        "message": "(this FC runs {{version}})"
+    },
+    "presetsDescription": {
+        "message": "Description"
+    },
+    "presetsCliCommands": {
+        "message": "CLI commands"
+    },
+    "presetsDone": {
+        "message": "Done",
+        "description": "Closes a preset opened from the list to apply"
+    },
+    "presetsAddToList": {
+        "message": "Add to List",
+        "description": "Adds a preset to the list to apply several together"
+    },
+    "presetsApplyNow": {
+        "message": "Apply Now",
+        "description": "Applies this preset on its own"
+    },
+    "presetsApplyList": {
+        "message": "Apply List",
+        "description": "Opens the list of presets added for applying"
+    },
+    "presetsBackupNow": {
+        "message": "Back Up Now",
+        "description": "Saves a diff all backup to a file"
+    },
+    "presetsMoreFilters": {
+        "message": "Filters",
+        "description": "Shows the keyword, author and status filters"
+    },
+    "presetsOnlyMyBoard": {
+        "message": "Only presets for {{board}}"
+    },
+    "presetsOnlyMyFirmware": {
+        "message": "Only presets for firmware {{version}}"
+    },
+    "presetsNoneForFirmware": {
+        "message": "No presets are made for firmware {{version}} yet; showing every version."
+    },
+    "presetsCount": {
+        "message": "Presets: {{count}}"
+    },
+    "presetsHiddenBoard": {
+        "message": "Show {{count}} for other boards"
+    },
+    "presetsHiddenFirmware": {
+        "message": "Show {{count}} for other firmware versions"
+    },
+    "presetsClearFilters": {
+        "message": "Clear Filters"
+    },
+    "presetsSaveRebootNote": {
+        "message": "Running the commands saves them on the flight controller, which then reboots. The configurator disconnects.",
+        "description": "Warning in the dialog shown before presets are applied"
+    },
+    "presetsCategory_SETUP": {
+        "message": "Setup"
+    },
+    "presetsCategory_FILTERS": {
+        "message": "Filters"
+    },
+    "presetsCategory_PROFILE": {
+        "message": "PID Profile"
+    },
+    "presetsCategory_RATEPROFILE": {
+        "message": "Rates"
+    },
+    "presetsCategory_REMAPPING": {
+        "message": "Remapping"
+    },
+    "presetsCategory_BNF": {
+        "message": "BNF"
+    },
+    "presetsCategory_OTHER": {
+        "message": "Other"
     },
     "adjustmentsAddButton": {
         "message": "Add Adjustment"

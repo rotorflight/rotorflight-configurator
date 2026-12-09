@@ -1,7 +1,7 @@
 import PresetTracker from "@/js/presets/preset_tracker.js";
 
 /**
- * PresetTracker (the starred / recently picked presets) whose lookups are
+ * PresetTracker (the starred and the applied presets) whose lookups are
  * reactive, so stars and the result order update when it changes.
  */
 export class ReactivePresetTracker {
@@ -13,21 +13,17 @@ export class ReactivePresetTracker {
     return this.#tracker.find(viewUrl);
   }
 
-  add(viewUrl) {
-    this.#tracker.add(viewUrl);
+  isStarred(viewUrl) {
+    return !!this.find(viewUrl)?.starred;
+  }
+
+  markApplied(viewUrl) {
+    this.#tracker.markApplied(viewUrl);
     this.#version++;
   }
 
-  remove(viewUrl) {
-    this.#tracker.remove(viewUrl);
+  toggleStar(viewUrl) {
+    this.#tracker.setStarred(viewUrl, !this.isStarred(viewUrl));
     this.#version++;
-  }
-
-  toggle(viewUrl) {
-    if (this.#tracker.find(viewUrl)) {
-      this.remove(viewUrl);
-    } else {
-      this.add(viewUrl);
-    }
   }
 }
