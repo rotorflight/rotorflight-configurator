@@ -10,7 +10,7 @@
 // only ever reads from its own cache.
 
 const CACHE_PREFIX = `rotorflight-configurator@${self.registration.scope}@`;
-const CACHE_VERSION = `${CACHE_PREFIX}0.0.0-7215d0a9`;
+const CACHE_VERSION = `${CACHE_PREFIX}0.0.0-8ecb3787`;
 const APP_SHELL = [
   "./",
   "./index.html",

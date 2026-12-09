@@ -1,1 +1,1 @@
-import{Dt as e}from"./client.js";e();
+import{wt as e}from"./client.js";e();
