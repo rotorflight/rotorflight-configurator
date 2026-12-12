@@ -6204,7 +6204,7 @@
         "message": "Telemetry Protocol"
     },
     "motorsEscTelemetryProtocolHelp": {
-        "message": "Your ESC Telemetry protocol. Connect the telemetry wire from the ESC to your FC. Specify which UART to use for ESC Telemetry in the <i>Configuration</i> tab.<br>Goosky ESCs run AM32 firmware: select <i>Goosky</i> or <i>BLHeli32</i>, both use the same telemetry."
+        "message": "Your ESC Telemetry protocol. Connect the telemetry wire from the ESC to your FC. Specify which UART to use for ESC Telemetry in the <i>Configuration</i> tab.<br>Goosky ESCs run AM32 firmware: select <i>Goosky</i> or <i>BLHeli32</i>, both use the same telemetry.<br>Futaba ESCs: select <i>Futaba S.BUS2</i> and connect the S.BUS2 lead of the Futaba SBM-2 module to the UART's TX pin. It runs half-duplex and inverted, so on F4 boards use a UART with an inverter."
     },
     "motorsEscTelemetryHalfDuplex": {
         "message": "Half-Duplex"
