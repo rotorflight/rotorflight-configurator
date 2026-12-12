@@ -6,6 +6,7 @@ import {
   API_VERSION_12_10,
   CONFIGURATOR,
 } from "@/js/configurator.svelte.js";
+import { fixForwardedIds } from "@/js/fbusIds.js";
 import { FC } from "@/js/fc.svelte.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { mspHelper } from "@/js/msp/MSPHelper.js";
@@ -852,6 +853,16 @@ export function handleVirtualMessage(code, data) {
     // The sensors keep answering, so they show again at once with fresh counts
     case MSPCodes.MSP2_CLEAR_FBUS_SENSORS:
       virtualFbusClearedAt = Date.now();
+      break;
+
+    // 8 forwarded physical IDs; the FC's own IDs (0x0D, 0x1B) are freed, as
+    // the firmware does
+    case MSPCodes.MSP2_SET_FBUS_MASTER_CONFIG:
+      if (bytes.length >= 8) {
+        FC.FBUS_MASTER_CONFIG.forwardedSensors = fixForwardedIds(
+          bytes.slice(0, 8),
+        );
+      }
       break;
 
     case MSPCodes.MSP2_GET_SRXL2_ESC_CONFIG:

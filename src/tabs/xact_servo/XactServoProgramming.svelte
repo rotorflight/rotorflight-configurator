@@ -11,6 +11,7 @@
   import ErrorNote from "@/components/notes/ErrorNote.svelte";
   import WarningNote from "@/components/notes/WarningNote.svelte";
 
+  import { FBUS_FC_MSP_PHYSICAL_ID } from "@/js/fbusIds.js";
   import { getTabHelpURL } from "@/js/help.js";
   import { i18n } from "@/js/i18n.js";
   import { MSP } from "@/js/msp.svelte.js";
@@ -254,6 +255,9 @@
       <WarningNote message="xactServoDuplicateAppIdWarning" />
     {:else if xactState.values.conflict}
       <WarningNote message="xactServoConflictWarning" />
+    {/if}
+    {#if xactState.values.physicalId === FBUS_FC_MSP_PHYSICAL_ID}
+      <WarningNote message="xactServoPhysicalIdReservedWarning" />
     {/if}
 
     <div class="pages">

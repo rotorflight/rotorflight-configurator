@@ -1976,6 +1976,9 @@
     "xactServoDuplicateAppIdWarning": {
         "message": "Another discovered servo shares this one's App ID. XACT commands are addressed by App ID, not just Physical ID -- confirmed on real hardware, a save here can also silently reach that other servo. Saving is blocked until you give this servo a different, unused App ID; other changes will be saved together with that fix once it's unique."
     },
+    "xactServoPhysicalIdReservedWarning": {
+        "message": "The flight controller answers Physical ID 0D itself on the receiver's line (its MSP link). The servo works on this ID, but its telemetry cannot be forwarded to the radio. Choose another ID to forward it."
+    },
     "xactServoPhysicalIdCollisionWarning": {
         "message": "Another discovered servo already uses this Physical ID. Choose a different one -- two servos sharing a Physical ID collide on the bus and get tracked as a single, unreliable entry."
     },
@@ -2557,6 +2560,9 @@
     },
     "fbusSensorsForwardingUnavailable": {
         "message": "Forwarding needs an FrSky-family RX protocol -- set F.Port, F.Port2, or FBUS on the Receiver tab."
+    },
+    "fbusSensorsForwardingReservedId": {
+        "message": "A sensor on ID $1 cannot be forwarded: the flight controller answers this ID itself (0D is its MSP link, 1B its own sensors). Give the sensor another physical ID to forward it."
     },
     "fbusSensorsClear": {
         "message": "Clear"
