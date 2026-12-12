@@ -9,6 +9,7 @@
   import SubSection from "@/components/SubSection.svelte";
   import Tooltip from "@/components/Tooltip.svelte";
   import ErrorNote from "@/components/notes/ErrorNote.svelte";
+  import InfoNote from "@/components/notes/InfoNote.svelte";
   import WarningNote from "@/components/notes/WarningNote.svelte";
 
   import { FBUS_FC_MSP_PHYSICAL_ID } from "@/js/fbusIds.js";
@@ -17,7 +18,11 @@
   import { MSP } from "@/js/msp.svelte.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
 
-  import { FBUS_SERVO_DATA_BASE } from "./protocol.js";
+  import {
+    FBUS_SERVO_DATA_BASE,
+    SETUP_SERVO_COUNT,
+    SaveState,
+  } from "./protocol.js";
   import xactState, { View } from "./state.svelte.js";
 
   // The firmware refuses XACT scan/save requests while armed, so keep the arming state
@@ -59,11 +64,46 @@
   }
 
   // Physical ID (00-1A) and App ID (6800-680F) are selects labelled by their literal hex bus
-  // address, matching FrSky's own "XAct" ETHOS Device Config tool exactly.
-  const physicalIdOptions = Array.from({ length: 27 }, (_, i) => ({
-    value: i,
-    label: hex(i, 2),
-  }));
+  // address, matching FrSky's own "XAct" ETHOS Device Config tool exactly. The FC answers
+  // 0D itself.
+  let physicalIdOptions = $derived(
+    Array.from({ length: 27 }, (_, i) => ({
+      value: i,
+      label:
+        i === FBUS_FC_MSP_PHYSICAL_ID
+          ? `${hex(i, 2)} (${$i18n.t("xactServoPhysicalIdReserved")})`
+          : hex(i, 2),
+    })),
+  );
+
+  // "Set up as servo n": a placeholder, then servo 1..16
+  const SETUP_NONE = 0;
+  let setupServo = $state(SETUP_NONE);
+  let setupOptions = $derived([
+    {
+      value: SETUP_NONE,
+      label: $i18n.t("xactServoSetupChoose"),
+      disabled: true,
+      hidden: true,
+    },
+    ...Array.from({ length: SETUP_SERVO_COUNT }, (_, i) => ({
+      value: i + 1,
+      label: $i18n.t("xactServoSetupServo", { n: i + 1 }),
+    })),
+  ]);
+
+  function onSetupServo() {
+    if (setupServo !== SETUP_NONE) {
+      xactState.applyServoSetup(setupServo);
+      setupServo = SETUP_NONE;
+    }
+  }
+
+  let saveProgressMessage = $derived(
+    xactState.saveProgress === SaveState.VERIFYING
+      ? "xactServoSaveVerifying"
+      : "xactServoSaveWriting",
+  );
   const appIdOptions = Array.from({ length: 16 }, (_, i) => ({
     value: i,
     label: hex(FBUS_SERVO_DATA_BASE + i, 4),
@@ -180,8 +220,18 @@
     <WarningNote message="xactServoArmedWarning" />
   {/if}
 
+  {#if xactState.saveProgress !== null}
+    <InfoNote message={saveProgressMessage} />
+  {/if}
+
   {#if xactState.saveFailed}
-    <ErrorNote message="xactServoSaveFailed" />
+    <ErrorNote>
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+      {@html $i18n.t(
+        xactState.saveError?.key ?? "xactServoSaveFailed",
+        xactState.saveError?.params,
+      )}
+    </ErrorNote>
   {/if}
 
   {#if xactState.view === View.IDLE}
@@ -251,7 +301,7 @@
 
     {#if physicalIdWillCollide}
       <WarningNote message="xactServoPhysicalIdCollisionWarning" />
-    {:else if appIdWillCollide}
+    {:else if appIdWillCollide || xactState.values.duplicateAppId}
       <WarningNote message="xactServoDuplicateAppIdWarning" />
     {:else if xactState.values.conflict}
       <WarningNote message="xactServoConflictWarning" />
@@ -263,6 +313,17 @@
     <div class="pages">
       <Section label="xactServoSectionProtocol">
         <SubSection>
+          <Field id="setupServo" label="xactServoSetup">
+            {#snippet tooltip()}
+              <Tooltip help="xactServoSetupHelp" />
+            {/snippet}
+            <Select
+              id="setupServo"
+              bind:value={setupServo}
+              options={setupOptions}
+              onchange={onSetupServo}
+            />
+          </Field>
           <Field id="physicalId" label="xactServoPhysicalId">
             {#snippet tooltip()}
               <Tooltip help="xactServoPhysicalIdHelp" />

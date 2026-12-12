@@ -1974,7 +1974,7 @@
         "message": "⚠ Duplicate App ID"
     },
     "xactServoDuplicateAppIdWarning": {
-        "message": "Another discovered servo shares this one's App ID. XACT commands are addressed by App ID, not just Physical ID -- confirmed on real hardware, a save here can also silently reach that other servo. Saving is blocked until you give this servo a different, unused App ID; other changes will be saved together with that fix once it's unique."
+        "message": "Another discovered servo shares this one's App ID. XACT commands are addressed by App ID, so a save would reach both servos, and saving is blocked. To resolve: connect only this servo, rescan, give it an unused App ID and save, then reconnect the other servo and rescan."
     },
     "xactServoPhysicalIdReservedWarning": {
         "message": "The flight controller answers Physical ID 0D itself on the receiver's line (its MSP link). The servo works on this ID, but its telemetry cannot be forwarded to the radio. Choose another ID to forward it."
@@ -2002,6 +2002,21 @@
     },
     "xactServoPhysicalIdHelp": {
         "message": "The servo's address on the FBUS/S.Port bus (00-1A), used the same way an S.Port sensor's Physical ID is &mdash; it lets the receiving side poll each device on the shared wire in turn without collisions. Every servo daisy-chained on the same bus must use a different Physical ID, or their responses can collide (the tab warns you if it detects that happening)."
+    },
+    "xactServoPhysicalIdReserved": {
+        "message": "FC"
+    },
+    "xactServoSetup": {
+        "message": "Set up as"
+    },
+    "xactServoSetupHelp": {
+        "message": "Fills in Physical ID, App ID and Channel for the chosen servo: App ID 6800 + servo − 1, bus channel and Physical ID = servo number (one more from servo 13 on: the flight controller uses 0D). With every servo set up this way they share the bus without collisions. Connect one servo at a time, apply, save, then connect the next. Nothing is written until you save."
+    },
+    "xactServoSetupChoose": {
+        "message": "Choose a servo…"
+    },
+    "xactServoSetupServo": {
+        "message": "Servo {{n}}"
     },
     "xactServoAppIdOffset": {
         "message": "App ID"
@@ -2104,6 +2119,27 @@
     },
     "xactServoSaved": {
         "message": "XACT servo settings <span class=\"message-positive\">saved</span>"
+    },
+    "xactServoSaveWriting": {
+        "message": "Writing the settings to the servo…"
+    },
+    "xactServoSaveVerifying": {
+        "message": "Reading the servo back to check the settings…"
+    },
+    "xactServoSaveNotTaken": {
+        "message": "The servo did not take every setting: <strong>{{field}}</strong> read back with another value. The form still shows the settings you chose; save again to retry."
+    },
+    "xactServoSaveNoAnswer": {
+        "message": "The servo did not answer after the save, so the settings could not be checked. Check the wiring and rescan."
+    },
+    "xactServoSaveTimeout": {
+        "message": "The flight controller did not finish the save in time. Rescan and check the servo's settings."
+    },
+    "xactServoSaveDuplicateAppId": {
+        "message": "Not saved: another servo shares this one's App ID and would take the same settings. Connect only this servo, rescan and give it an unused App ID."
+    },
+    "xactServoSavePhysicalIdTaken": {
+        "message": "Not saved: another discovered servo already has this Physical ID. Choose an unused one."
     },
     "tabFailsafe": {
         "message": "Failsafe"

@@ -20,10 +20,59 @@
 //      firmware only auto-reads the first servo it finds; picking a different one kicks off
 //      a fresh read for it, so an initial poll or two can come back not-ready).
 // MSP_SET_XACT_PARAMS writes back to whichever phyID was targeted.
+import { FBUS_FC_MSP_PHYSICAL_ID } from "@/js/fbusIds.js";
 
 // App ID base address for the FBUS servo data range -- appIdOffset (0-15) is added to this to
 // get the literal bus address FrSky's own tool displays (e.g. offset 10 -> "680A").
 export const FBUS_SERVO_DATA_BASE = 0x6800;
+
+// Progress of the last save to a servo, as MSP_XACT_PARAMS reports it (xactSaveState_e)
+export const SaveState = {
+  IDLE: 0,
+  WRITING: 1,
+  VERIFYING: 2,
+  OK: 3,
+  FAILED: 4,
+};
+
+// saveFailedField when the servo did not answer the read-back after a save
+export const SAVE_NO_ANSWER = 0xff;
+
+// Label of each field the servo stores, by its XACT field ID, for naming the one a save did
+// not set
+export const FIELD_LABELS = {
+  0x00: "xactServoPhysicalId",
+  0x01: "xactServoAppIdOffset",
+  0x02: "xactServoDataRate",
+  0x04: "xactServoRange",
+  0x05: "xactServoDirection",
+  0x06: "xactServoPulseType",
+  0x07: "xactServoChannel",
+  0x08: "xactServoCenter",
+  0x11: "xactServoHoldingStrength",
+  0x13: "xactServoOperationSmoothing",
+  0x21: "xactServoDeadband",
+  0x40: "xactServoWorkingMode",
+  0x41: "xactServoMaxAngle",
+};
+
+// Servos the setup preset covers: one App ID each
+export const SETUP_SERVO_COUNT = 16;
+
+/**
+ * The bus address and channel for "servo n" (1-based): App ID 0x6800 + n - 1, and bus channel
+ * n, which carries servo n. Physical ID n, skipping the FC's own 0D. Leaves every other
+ * setting as it is.
+ */
+export function servoSetupValues(values, servoNumber) {
+  return {
+    ...values,
+    physicalId:
+      servoNumber < FBUS_FC_MSP_PHYSICAL_ID ? servoNumber : servoNumber + 1,
+    appIdOffset: servoNumber - 1,
+    channel: servoNumber - 1,
+  };
+}
 
 export function parseServoList(data) {
   const count = data.getUint8(0);
@@ -48,7 +97,9 @@ export function parseServoList(data) {
   return servos;
 }
 
-export function parseServoParams(data) {
+// withSaveState: the firmware appends the save state (API 12.11 on)
+export function parseServoParams(data, withSaveState = false) {
+  const hasSaveState = withSaveState && data.byteLength >= 22;
   return {
     ready: data.getUint8(0) !== 0,
     conflict: data.getUint8(1) !== 0,
@@ -68,6 +119,76 @@ export function parseServoParams(data) {
     hasExtendedParams: data.getUint8(16) !== 0,
     workingMode: data.getUint8(17),
     maxAngle: data.getUint16(18, true),
+    saveState: hasSaveState ? data.getUint8(20) : undefined,
+    saveFailedField: hasSaveState ? data.getUint8(21) : undefined,
+  };
+}
+
+// The firmware's MSP_XACT_SERVO_LIST reply, for the virtual FC
+export function encodeServoList(servos) {
+  const buf = new Uint8Array(1 + servos.length * 6);
+  buf[0] = servos.length;
+  servos.forEach((servo, i) => {
+    const offset = 1 + i * 6;
+    buf[offset] = servo.physicalId;
+    buf[offset + 1] = servo.appIdOffset;
+    buf[offset + 2] = servo.conflict ? 1 : 0;
+    buf[offset + 3] = servo.duplicateAppId ? 1 : 0;
+    buf[offset + 4] = servo.ready ? 1 : 0;
+    buf[offset + 5] = servo.channel;
+  });
+  return buf;
+}
+
+// The firmware's MSP_XACT_PARAMS reply, for the virtual FC
+export function encodeServoParams(params, withSaveState = false) {
+  const buf = new Uint8Array(withSaveState ? 22 : 20);
+  const view = new DataView(buf.buffer);
+  buf[0] = params.ready ? 1 : 0;
+  buf[1] = params.conflict ? 1 : 0;
+  buf[2] = params.duplicateAppId ? 1 : 0;
+  buf[3] = params.physicalId;
+  buf[4] = params.appIdOffset;
+  buf[5] = params.firmwareVersion;
+  view.setUint16(6, params.dataRate, true);
+  buf[8] = params.range;
+  buf[9] = params.direction;
+  buf[10] = params.pulseType;
+  buf[11] = params.channel;
+  view.setInt8(12, params.center);
+  buf[13] = params.holdingStrength;
+  buf[14] = params.operationSmoothing;
+  buf[15] = params.deadband;
+  buf[16] = params.hasExtendedParams ? 1 : 0;
+  buf[17] = params.workingMode;
+  view.setUint16(18, params.maxAngle, true);
+  if (withSaveState) {
+    buf[20] = params.saveState ?? SaveState.IDLE;
+    buf[21] = params.saveFailedField ?? 0;
+  }
+  return buf;
+}
+
+// MSP_SET_XACT_PARAMS as the firmware reads it, for the virtual FC
+export function parseServoParamsPayload(bytes) {
+  const view = new DataView(Uint8Array.from(bytes).buffer);
+  return {
+    targetPhysicalId: view.getUint8(0),
+    values: {
+      physicalId: view.getUint8(1),
+      appIdOffset: view.getUint8(2),
+      dataRate: view.getUint16(3, true),
+      range: view.getUint8(5),
+      direction: view.getUint8(6),
+      pulseType: view.getUint8(7),
+      channel: view.getUint8(8),
+      center: view.getInt8(9),
+      holdingStrength: view.getUint8(10),
+      operationSmoothing: view.getUint8(11),
+      deadband: view.getUint8(12),
+      workingMode: view.getUint8(13),
+      maxAngle: view.getUint16(14, true),
+    },
   };
 }
 

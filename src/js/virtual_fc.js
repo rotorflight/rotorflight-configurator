@@ -4,6 +4,7 @@ import { Beepers } from "@/js/Beepers.js";
 import {
   API_VERSION_12_9,
   API_VERSION_12_10,
+  API_VERSION_12_11,
   CONFIGURATOR,
 } from "@/js/configurator.svelte.js";
 import { fixForwardedIds } from "@/js/fbusIds.js";
@@ -16,6 +17,12 @@ import {
   firmwareLimitsTravel,
 } from "@/js/servoLimits.js";
 import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
+import {
+  SaveState,
+  encodeServoList,
+  encodeServoParams,
+  parseServoParamsPayload,
+} from "@/tabs/xact_servo/protocol.js";
 
 // Sizes and defaults below mirror rotorflight-firmware (src/main/pg/*.c and
 // src/main/msp/msp.c) so the virtual FC holds the same shape of data a real
@@ -536,6 +543,58 @@ const VIRTUAL_FBUS_SENSORS = [
 
 let virtualFbusClearedAt = Date.now();
 
+// One XACT servo on the virtual FBUS line, as it comes from the factory. It takes every save,
+// so the firmware's read-back (API 12.11 on) reports it as OK.
+function defaultXactServo() {
+  return {
+    physicalId: 5,
+    appIdOffset: 0,
+    firmwareVersion: 40,
+    dataRate: 20,
+    range: 1,
+    direction: 0,
+    pulseType: 0,
+    channel: 0,
+    center: 0,
+    holdingStrength: 10,
+    operationSmoothing: 5,
+    deadband: 1,
+    hasExtendedParams: true,
+    workingMode: 0,
+    maxAngle: 180,
+    saveState: SaveState.IDLE,
+    saveFailedField: 0,
+  };
+}
+
+let virtualXactServo = defaultXactServo();
+
+function encodeXactParams(physicalId) {
+  const withSaveState = semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_11);
+  if (physicalId !== virtualXactServo.physicalId) {
+    // Not a discovered servo: the firmware sends zeros, not ready
+    return encodeServoParams(
+      { ...defaultXactServo(), physicalId: 0, maxAngle: 0, ready: false },
+      withSaveState,
+    );
+  }
+  return encodeServoParams({ ...virtualXactServo, ready: true }, withSaveState);
+}
+
+function saveXactParams(bytes) {
+  if (bytes.length < 16) return;
+  const { targetPhysicalId, values } = parseServoParamsPayload(bytes);
+  if (targetPhysicalId !== virtualXactServo.physicalId) return;
+
+  const { workingMode, maxAngle, ...common } = values;
+  Object.assign(virtualXactServo, common);
+  if (virtualXactServo.hasExtendedParams) {
+    Object.assign(virtualXactServo, { workingMode, maxAngle });
+  }
+  virtualXactServo.saveState = SaveState.OK;
+  virtualXactServo.saveFailedField = 0;
+}
+
 // MSP2_GET/SET_SRXL2_ESC_CONFIG, firmware pg/srxl2_esc.c defaults. A save
 // is kept so the Motors tab reads it back after its reboot.
 const virtualSrxl2EscConfig = {
@@ -879,6 +938,23 @@ export function handleVirtualMessage(code, data) {
       }
       break;
 
+    case MSPCodes.MSP_SET_XACT_SCAN:
+      virtualXactServo.saveState = SaveState.IDLE;
+      break;
+
+    case MSPCodes.MSP_XACT_SERVO_LIST:
+      return reply(
+        code,
+        encodeServoList([{ ...virtualXactServo, ready: true }]).buffer,
+      );
+
+    case MSPCodes.MSP_XACT_PARAMS:
+      return reply(code, encodeXactParams(bytes[0]).buffer);
+
+    case MSPCodes.MSP_SET_XACT_PARAMS:
+      saveXactParams(bytes);
+      break;
+
     case MSPCodes.MSP_SET_ESC_PARAMETERS:
       if (virtualEscManufacturerId && data) {
         virtualEscBuffers.set(virtualEscManufacturerId, Uint8Array.from(bytes));
@@ -891,6 +967,7 @@ export function handleVirtualMessage(code, data) {
 
 export function applyVirtualConfig() {
   FC.resetState();
+  virtualXactServo = defaultXactServo();
 
   Object.assign(FC.CONFIG, {
     targetName: "VirtualFC",
