@@ -5484,7 +5484,7 @@
         "message": "Geo cor"
     },
     "servoGeometryCorrectionHelp": {
-        "message": "Enable <i>Geometry Correction</i> for correcting the rotational geometry at the servo movement extremes. Do not use with linear servos."
+        "message": "Enable <i>Geometry Correction</i> for correcting the rotational geometry at the servo movement extremes. Do not use with linear servos.<br><br>Around the centre the servo moves as without the correction; the correction only adds rotation towards the ends, so the calibration stays valid. Older firmware also reduced the travel by about 12 % with the correction on: if you increased the scale or rates to make up for that, set them back."
     },
     "servoSignal": {
         "message": "PWM Signal"
@@ -5751,7 +5751,7 @@
         "message": "Collective Geometry Correction [%]"
     },
     "mixerCollectiveGeoCorrectionHelp": {
-        "message": "Adjust until the collective positive and negative deflections are equal."
+        "message": "Adjust until the collective positive and negative deflections are equal. The value is the difference between the up and down travel, in percent: a positive value adds half of it to the positive travel and takes half of it from the negative travel."
     },
     "mixerTotalPitchLimit": {
         "message": "Total blade pitch limit [°]"
