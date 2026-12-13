@@ -11336,6 +11336,21 @@
     "servoPassthroughHelp": {
         "message": "Passes an RC channel straight to a servo with a mixer rule (Set, weight 1000), so the servo follows the receiver 1:1 at its default center (1500) and scale (500). This replaces the RX source of bus channels on older firmware. The servo's own settings (center, scale, limits, reverse) still apply. The rule shows on the Mixer tab too."
     },
+    "servoTravel": {
+        "message": "Servo Travel"
+    },
+    "servoTravelHelp": {
+        "message": "Sets a servo's Scale - and Scale + from how far it turns, so that a mixer output (or override) of 1000 turns every servo 50&deg;. A PWM servo: its travel over 1000-2000&micro;s, about 100&deg; for most servos. A bus servo: the travel it spreads over the whole channel (880-2159&micro;s); for an XACT servo that is its <strong>Max Angle</strong> (or Range) on the XACT tab. Changing the scale changes how far the servo moves: check the swash and tail limits afterwards."
+    },
+    "servoTravelOutput": {
+        "message": "Output the servo is plugged into"
+    },
+    "servoTravelScale": {
+        "message": "Scale {{1}} (now {{2}} / {{3}})"
+    },
+    "servoTravelApply": {
+        "message": "Apply"
+    },
     "servoPassthroughNone": {
         "message": "Off"
     },

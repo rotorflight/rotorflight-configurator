@@ -6,6 +6,7 @@ import {
   servoMidRange,
   servoSignalRange,
   servoTravelLimits,
+  servoTravelScale,
 } from "./servoLimits.js";
 
 describe("servo signal ranges", () => {
@@ -48,5 +49,36 @@ describe("the fix the firmware applies", () => {
     const wild = { mid: 3000, min: 50, max: 1500 };
     clampServoConfigUnified(wild);
     expect(wild).toEqual({ mid: 2500, min: 0, max: 1000 });
+  });
+});
+
+describe("servoTravelScale", () => {
+  it("gives the default scale for a 100 degree PWM servo", () => {
+    expect(servoTravelScale("pwm", 100)).toEqual({ scale: 500, limited: false });
+  });
+
+  it("spreads a bus servo's max angle over the whole channel", () => {
+    expect(servoTravelScale("bus", 180).scale).toBe(355);
+    expect(servoTravelScale("bus", 120).scale).toBe(533);
+    expect(servoTravelScale("bus", 90).scale).toBe(711);
+  });
+
+  it("turns the servo 50 degrees at an input of 1000", () => {
+    const { scale } = servoTravelScale("bus", 180);
+    expect((scale * 180) / (2047 / 1.6)).toBeCloseTo(50, 0);
+  });
+
+  it("cuts a scale the firmware can't store", () => {
+    expect(servoTravelScale("pwm", 40)).toEqual({ scale: 1000, limited: true });
+    expect(servoTravelScale("bus", 2000, 100)).toEqual({
+      scale: 100,
+      limited: true,
+    });
+  });
+
+  it("has no scale without a travel or a known output", () => {
+    expect(servoTravelScale("pwm", 0)).toBeNull();
+    expect(servoTravelScale("pwm", NaN)).toBeNull();
+    expect(servoTravelScale("legacy-bus", 90)).toBeNull();
   });
 });

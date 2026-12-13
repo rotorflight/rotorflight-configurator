@@ -27,9 +27,11 @@
     unifiedServos,
   } from "@/js/servoLayout.js";
   import {
+    SERVO_TRAVEL_PRESETS,
     firmwareLimitsTravel,
     servoSignalRange,
     servoTravelLimited,
+    servoTravelScale,
   } from "@/js/servoLimits.js";
   import {
     RC_CHANNEL_COUNT,
@@ -135,6 +137,37 @@
       : [],
   );
   const rcChannels = Array.from({ length: RC_CHANNEL_COUNT }, (_, i) => i + 1);
+
+  // Servo travel helper (API 12.11): sets both scales from the servo's
+  // travel in degrees so an input of 1000 turns it 50 degrees (see
+  // servoTravelScale()). A servo on both a PWM output and a bus channel
+  // asks which one it is plugged into.
+  let travelServos = $derived(
+    unified ? allServos.filter((servo) => servo.pwm || servo.bus) : [],
+  );
+  let travelKinds = $state({});
+  let travelDegrees = $state({});
+
+  function travelKind(servo) {
+    return travelKinds[servo.index] ?? (servo.pwm ? "pwm" : "bus");
+  }
+
+  function travelResult(servo) {
+    return servoTravelScale(
+      travelKind(servo),
+      travelDegrees[servo.index],
+      hasExtendedServoScale ? 50 : 100,
+    );
+  }
+
+  function applyTravel(servo) {
+    const result = travelResult(servo);
+    if (!result) return;
+    const config = FC.SERVO_CONFIG[servo.index];
+    config.rneg = result.scale;
+    config.rpos = result.scale;
+    onFieldChange(servo.index);
+  }
 
   async function loadRules() {
     await MSP.promise(MSPCodes.MSP_MIXER_RULES);
@@ -637,6 +670,76 @@
     </Section>
   {/if}
 
+  {#if travelServos.length > 0}
+    <Section label="servoTravel" summary="servoTravelHelp">
+      <div class="travel">
+        {#each travelServos as servo (servo.index)}
+          {@const kind = travelKind(servo)}
+          {@const result = travelResult(servo)}
+          {@const config = FC.SERVO_CONFIG[servo.index]}
+          <span class="travel-servo">
+            {$i18n.t("servoNumber")}
+            {servo.label}
+          </span>
+          {#if servo.pwm && servo.bus}
+            <select
+              aria-label={$i18n.t("servoTravelOutput")}
+              value={kind}
+              onchange={(e) =>
+                (travelKinds[servo.index] = e.currentTarget.value)}
+            >
+              <option value="pwm">{$i18n.t("servoOutputTagPwm")}</option>
+              <option value="bus">{$i18n.t("servoOutputTagBus")}</option>
+            </select>
+          {:else}
+            <span class="travel-kind">
+              {$i18n.t(servo.pwm ? "servoOutputTagPwm" : "servoOutputTagBus")}
+            </span>
+          {/if}
+          <span class="travel-input">
+            <NumberInput
+              id="servo-travel-{servo.index}"
+              min="1"
+              max="359"
+              bind:value={
+                () => travelDegrees[servo.index] ?? 0,
+                (v) => (travelDegrees[servo.index] = v)
+              }
+            />
+            <span>°</span>
+            {#each SERVO_TRAVEL_PRESETS[kind] as preset (preset)}
+              <button
+                type="button"
+                class="travel-preset"
+                onclick={() => (travelDegrees[servo.index] = preset)}
+              >
+                {preset}°
+              </button>
+            {/each}
+          </span>
+          <span class="travel-result" class:limited={result?.limited}>
+            {#if result}
+              {$i18n.t("servoTravelScale", {
+                1: result.scale,
+                2: config.rneg,
+                3: config.rpos,
+              })}
+            {/if}
+          </span>
+          <button
+            type="button"
+            class="travel-apply"
+            disabled={!result ||
+              (config.rneg === result.scale && config.rpos === result.scale)}
+            onclick={() => applyTravel(servo)}
+          >
+            {$i18n.t("servoTravelApply")}
+          </button>
+        {/each}
+      </div>
+    </Section>
+  {/if}
+
   {#if passthroughServos.length > 0}
     <Section label="servoPassthrough" summary="servoPassthroughHelp">
       <div class="passthrough">
@@ -767,6 +870,39 @@
     align-items: center;
     gap: 6px 12px;
     padding: 8px;
+  }
+
+  .travel {
+    display: grid;
+    grid-template-columns:
+      max-content max-content max-content minmax(0, 1fr)
+      max-content;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px;
+  }
+
+  .travel-input {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .travel-kind,
+  .travel-result {
+    color: var(--color-text-soft);
+    font-size: 0.85rem;
+  }
+
+  .travel-result.limited {
+    color: var(--color-danger);
+  }
+
+  .travel-preset,
+  .travel-apply {
+    @extend %button;
+
+    padding: 0 8px;
   }
 
   .passthrough-other {

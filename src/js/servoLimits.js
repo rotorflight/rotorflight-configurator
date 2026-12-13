@@ -97,3 +97,27 @@ export function clampServoConfigUnified(config) {
   config.min = Math.min(Math.max(config.min, -TRAVEL_LIMIT), 0);
   config.max = Math.min(Math.max(config.max, 0), TRAVEL_LIMIT);
 }
+
+// Servo travel helper (API 12.11). An input of 1000 (the mixer's full
+// output, or an override of 1000) is 50 degrees for every servo, so the
+// scale is the pulse change that turns a servo 50 degrees:
+//   scale = 50 * span / travel
+// where travel (degrees) is what the servo turns over its signal span:
+// - "pwm": rated over 1000us (1000-2000us); a typical servo is ~100 degrees.
+// - "bus": the servo spreads its travel (XACT: Max Angle) over the whole
+//   11-bit channel, 880-2159us (2047 steps at 1.6 steps/us).
+export const SERVO_ANGLE_AT_FULL_INPUT = 50;
+const SCALE_MAX = 1000;
+const TRAVEL_SPAN_US = { pwm: 1000, bus: 2047 / 1.6 };
+
+export const SERVO_TRAVEL_PRESETS = { pwm: [100], bus: [90, 120, 180] };
+
+// Scale for a servo of `kind` ("pwm" or "bus") with `travel` degrees,
+// limited to what the firmware stores. `limited` is set when it was cut.
+export function servoTravelScale(kind, travel, scaleMin = 50) {
+  const span = TRAVEL_SPAN_US[kind];
+  if (!span || !(travel > 0)) return null;
+  const exact = Math.round((SERVO_ANGLE_AT_FULL_INPUT * span) / travel);
+  const scale = Math.min(Math.max(exact, scaleMin), SCALE_MAX);
+  return { scale, limited: scale !== exact };
+}
