@@ -1,6 +1,9 @@
 import semver from "semver";
 
-import { API_VERSION_12_9 } from "@/js/configurator.svelte.js";
+import {
+  API_VERSION_12_9,
+  API_VERSION_12_11,
+} from "@/js/configurator.svelte.js";
 
 // How a board's servo outputs are laid out, in one place, because two
 // tabs have to agree on it: the Servos tab draws a row per servo, and
@@ -24,6 +27,136 @@ export const BUS_SERVO_OFFSET = 8;
 export const BUS_SERVO_DISPLAY_LIMIT = 16;
 
 export const MAX_PWM_SERVOS = 8;
+
+// From API 12.11 the firmware has one list of up to 24 servos: servo N
+// drives PWM output N where the board has a pin, and channel N of the
+// SBUS / F.Bus outputs. The indices are plain everywhere (MSP_SERVO,
+// MSP_SERVO_CONFIGURATIONS, overrides), there is no bus source any more,
+// and MSP_MIXER_CONFIG reports the channel counts, the servos the bus
+// outputs send and the PWM servo count. Everything below that takes a
+// `unified` flag follows this layout when it is set.
+export const MAX_SERVOS_UNIFIED = 24;
+
+// Bus output channel counts the firmware offers (sbus_out_channels,
+// fbus_master_channels). SBUS has no 24-channel frame; F.Bus at 12 sends
+// the 16-channel frame with CH13-16 at center.
+export const SBUS_CHANNEL_COUNTS = [8, 12, 16];
+export const FBUS_CHANNEL_COUNTS = [8, 12, 16, 24];
+
+/** Whether the firmware has the one servo list (API 12.11). */
+export function unifiedServos(apiVersion) {
+  return !!apiVersion && semver.gte(apiVersion, API_VERSION_12_11);
+}
+
+/**
+ * Servos a bus output with this many channels sends. The 16-channel frame
+ * also carries the two digital channels (CH17-18), servos 17 and 18.
+ */
+export function busOutServoCount(channels) {
+  return channels === 16 ? 18 : channels;
+}
+
+/**
+ * The servos of a craft, one entry each, in the order the Servos tab lists
+ * them. `index` is the place in FC.SERVO_CONFIG / FC.SERVO_DATA and
+ * `mspIndex` the servo number the FC takes for an override; with the one
+ * servo list both are the servo number.
+ *
+ * - `pwm`: has a PWM output (unified: below the reported PWM count, a
+ *   gap left by a tail motor pin is not reported)
+ * - `bus`: sent on a bus channel
+ * - `isBusServo`: limited to the bus signal range (only on a bus)
+ * - `signal`: the signal range kind for servoLimits.js
+ */
+export function servoList(fc) {
+  const apiVersion = fc.CONFIG?.apiVersion;
+  const configCount = fc.SERVO_CONFIG?.length ?? 0;
+
+  if (unifiedServos(apiVersion)) {
+    const pwmCount = fc.MIXER_CONFIG?.pwm_servo_count ?? 0;
+    const busCount = fc.MIXER_CONFIG?.bus_servo_count ?? 0;
+    const list = [];
+    for (let index = 0; index < configCount; index++) {
+      const pwm = index < pwmCount;
+      const bus = index < busCount;
+      list.push({
+        index,
+        mspIndex: index,
+        label: `${index + 1}`,
+        pwm,
+        bus,
+        isBusServo: bus && !pwm,
+        signal: bus && !pwm ? "bus" : "pwm",
+      });
+    }
+    return list;
+  }
+
+  const active = busServosActive(apiVersion, fc.SERIAL_CONFIG?.ports);
+  const pwmCount = pwmServoCount(active, configCount, fc.CONFIG?.servoCount);
+  const list = [];
+  for (let index = 0; index < pwmCount; index++) {
+    list.push({
+      index,
+      mspIndex: index,
+      label: `${index + 1}`,
+      pwm: true,
+      bus: false,
+      isBusServo: false,
+      signal: "pwm",
+    });
+  }
+  for (let i = 0; i < busServoCount(active); i++) {
+    list.push({
+      index: pwmCount + i,
+      mspIndex: BUS_SERVO_OFFSET + i,
+      label: `${i + 1}`,
+      pwm: false,
+      bus: true,
+      isBusServo: true,
+      signal: "legacy-bus",
+    });
+  }
+  return list;
+}
+
+/**
+ * What the mixer tab needs to know about the outputs, for isConfiguredOutput()
+ * and outputLabel() in tabs/mixer/rules.js and for reading live values.
+ */
+export function servoOutputLayout(fc) {
+  const apiVersion = fc.CONFIG?.apiVersion;
+  const unified = unifiedServos(apiVersion);
+
+  if (unified) {
+    const busServos = fc.MIXER_CONFIG?.bus_servo_count ?? 0;
+    return {
+      unified,
+      busActive: busServos > 0,
+      pwmServos: fc.MIXER_CONFIG?.pwm_servo_count ?? 0,
+      busServos,
+      motors: fc.CONFIG?.motorCount ?? 0,
+      // every bus channel follows the mixer
+      busSources: undefined,
+      busLabel: busLabelFor(fc.SERIAL_CONFIG?.ports),
+    };
+  }
+
+  const busActive = busServosActive(apiVersion, fc.SERIAL_CONFIG?.ports);
+  return {
+    unified,
+    busActive,
+    pwmServos: pwmServoCount(
+      busActive,
+      fc.SERVO_CONFIG?.length ?? 0,
+      fc.CONFIG?.servoCount,
+    ),
+    busServos: busServoCount(busActive),
+    motors: fc.CONFIG?.motorCount ?? 0,
+    busSources: fc.BUS_SERVO_CONFIG,
+    busLabel: busLabelFor(fc.SERIAL_CONFIG?.ports),
+  };
+}
 
 /**
  * Whether bus servos are in play: new enough firmware, and a serial
@@ -95,8 +228,12 @@ export function busServoOutput(busIndex) {
  * @param {number} dst - mixer output index (1-based: Servo 1 is 1).
  * @param {number} pwmServos - PWM servos this board has.
  * @param {boolean} busActive - whether the bus channels are in the payload.
+ * @param {boolean} unified - the one servo list (API 12.11).
  */
-export function servoDataIndex(dst, pwmServos, busActive) {
+export function servoDataIndex(dst, pwmServos, busActive, unified = false) {
+  // MSP_SERVO is indexed by servo number with the one servo list
+  if (unified) return dst - 1;
+
   if (busActive && dst > pwmServos) {
     return pwmServos + (dst - 1);
   }

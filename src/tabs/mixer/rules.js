@@ -431,3 +431,110 @@ export function anyOutputAvailable(builtinOutputs, layout) {
       !builtinOutputs.has(index),
   );
 }
+
+// Mixer inputs of the 18 RC channels (MIXER_IN_RC_CHANNEL_ROLL ..
+// MIXER_IN_RC_CHANNEL_18 in pg/mixer.h): RC channel n is input 10 + n.
+export const RC_CHANNEL_INPUT_FIRST = 11;
+export const RC_CHANNEL_COUNT = 18;
+
+/** Mixer input of an RC channel (1-based). */
+export function rcChannelInput(channel) {
+  return RC_CHANNEL_INPUT_FIRST + channel - 1;
+}
+
+/**
+ * A rule passing an RC channel straight to an output: Set, full weight.
+ * The firmware's RC channel input is (pulse - center) / 500 at the default
+ * input rate (1000), so with the servo's default center 1500 and scale 500
+ * the output follows the receiver pulse 1:1. It replaces the bus source
+ * "RX" of firmware before API 12.11, but goes through the servo settings
+ * (center, scale, limits, reverse) like any other output.
+ *
+ * @param {number} channel - RC channel, 1-based.
+ * @param {number} dst - mixer output index.
+ */
+export function passthroughRule(channel, dst) {
+  return {
+    oper: OP_SET,
+    src: rcChannelInput(channel),
+    dst,
+    offset: 0,
+    weight: 1000,
+  };
+}
+
+/**
+ * Outputs a passthrough rule may take: ones that exist, that the built-in
+ * mixing does not drive, and that no rule drives yet.
+ */
+export function passthroughOutputs(rules, builtinOutputs, layout) {
+  const visible = rules.slice(0, visibleRuleCount(rules));
+  return allOutputs().filter(
+    (index) =>
+      index !== 0 &&
+      index < FIRST_MOTOR &&
+      isConfiguredOutput(index, layout) &&
+      !builtinOutputs.has(index) &&
+      !visible.some((rule) => rule.dst === index),
+  );
+}
+
+function isPassthroughShape(rule) {
+  return (
+    rule.oper === OP_SET &&
+    rule.src >= RC_CHANNEL_INPUT_FIRST &&
+    rule.src < RC_CHANNEL_INPUT_FIRST + RC_CHANNEL_COUNT &&
+    rule.offset === 0 &&
+    rule.weight === 1000
+  );
+}
+
+/**
+ * The RC channel (1-based) an output passes through, as the Servos tab
+ * shows it: 0 when no rule drives the output, -1 when other rules do (they
+ * are edited on the Mixer tab).
+ */
+export function passthroughChannel(rules, dst) {
+  const visible = rules.slice(0, visibleRuleCount(rules));
+  const own = visible.filter((rule) => rule.dst === dst);
+  if (own.length === 0) return 0;
+  if (own.length === 1 && isPassthroughShape(own[0])) {
+    return own[0].src - RC_CHANNEL_INPUT_FIRST + 1;
+  }
+  return -1;
+}
+
+/**
+ * Sets an output's passthrough: channel 0 removes the passthrough rule,
+ * another channel adds or changes it. Does nothing to an output other
+ * rules drive. Keeps the rules compacted and grouped, as the Mixer tab
+ * does. Returns whether anything changed.
+ *
+ * @param {Array} rules - FC.MIXER_RULES, padded to the rule count.
+ * @param {number} dst - mixer output index.
+ * @param {number} channel - RC channel, 1-based, or 0.
+ * @param {() => object} nullRule - an unused rule (Mixer.nullRule).
+ */
+export function setPassthrough(rules, dst, channel, nullRule) {
+  const current = passthroughChannel(rules, dst);
+  if (current < 0 || current === channel) return false;
+
+  const count = visibleRuleCount(rules);
+  if (channel === 0) {
+    const index = rules.findIndex((rule, i) => i < count && rule.dst === dst);
+    rules.splice(index, 1);
+    rules.push(nullRule());
+    return true;
+  }
+
+  if (current > 0) {
+    const index = rules.findIndex((rule, i) => i < count && rule.dst === dst);
+    rules[index].src = rcChannelInput(channel);
+    return true;
+  }
+
+  if (count >= rules.length) return false;
+  Object.assign(rules[count], passthroughRule(channel, dst));
+  regroupRule(rules, count);
+  return true;
+}

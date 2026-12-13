@@ -8,18 +8,28 @@ import { API_VERSION_12_9 } from "@/js/configurator.svelte.js";
 // rewrites the stored min/max whenever they'd go past it. Earlier firmware
 // stores min/max as sent.
 
-// PWM_SERVO_PULSE_MIN/MAX (rx/rx.h)
-const PWM_SIGNAL = { min: 50, max: 2500 };
-// BUS_SERVO_MIN/MAX_SIGNAL (pg/bus_servo.h)
-const BUS_SIGNAL = { min: 1000, max: 2000 };
-
 // SERVO_LIMIT_MIN/MAX (flight/servos.h)
 const TRAVEL_LIMIT = 1000;
 
-// Travel the Servos tab offers either side of center. Bus servos only span
-// 1000-2000, so a centered bus servo can't use more than 500.
-const PWM_TRAVEL = 1000;
-const BUS_TRAVEL = 500;
+// A servo's signal range, by kind (the `signal` of a servoList() entry):
+// - "pwm": PWM_SERVO_PULSE_MIN/MAX (rx/rx.h). Also a servo with a pin that a
+//   bus sends too: from API 12.11 the bus output limits its own channel.
+// - "bus": a servo only on a bus from API 12.11, BUS_SERVO_MIN/MAX_SIGNAL
+//   (pg/bus_servo.h): the whole 11-bit channel, 880-2159us.
+// - "legacy-bus": a bus servo before API 12.11, 1000-2000us. Bus servos only
+//   spanned 1000-2000 then, so a centered one couldn't use more than 500.
+// `true` / `false` are taken as "legacy-bus" / "pwm", as before kinds.
+const SIGNALS = {
+  pwm: { signal: { min: 50, max: 2500 }, travel: 1000, mid: { min: 50, max: 2250 } },
+  bus: { signal: { min: 880, max: 2159 }, travel: 1000, mid: { min: 880, max: 2159 } },
+  "legacy-bus": { signal: { min: 1000, max: 2000 }, travel: 500, mid: { min: 1000, max: 2000 } },
+};
+
+function signalKind(kind) {
+  if (kind === true) return SIGNALS["legacy-bus"];
+  if (kind === false || kind === undefined) return SIGNALS.pwm;
+  return SIGNALS[kind] ?? SIGNALS.pwm;
+}
 
 // Servos with a firmware index from here on are bus servos (BUS_SERVO_OFFSET
 // in pg/bus_servo.h).
@@ -30,20 +40,25 @@ export function firmwareLimitsTravel(apiVersion) {
   return !!apiVersion && semver.gte(apiVersion, API_VERSION_12_9);
 }
 
-export function servoSignalRange(isBusServo) {
-  return isBusServo ? BUS_SIGNAL : PWM_SIGNAL;
+export function servoSignalRange(kind) {
+  return signalKind(kind).signal;
+}
+
+// Range the Center field offers.
+export function servoMidRange(kind) {
+  return signalKind(kind).mid;
 }
 
 // Travel range for the Min/Max fields, before the center is considered.
-export function servoTravelRange(isBusServo) {
-  const travel = isBusServo ? BUS_TRAVEL : PWM_TRAVEL;
+export function servoTravelRange(kind) {
+  const travel = signalKind(kind).travel;
   return { min: -travel, max: travel };
 }
 
 // Most travel either side of center that keeps the output in range.
-export function servoTravelLimits(mid, isBusServo) {
-  const signal = servoSignalRange(isBusServo);
-  const travel = servoTravelRange(isBusServo);
+export function servoTravelLimits(mid, kind) {
+  const signal = servoSignalRange(kind);
+  const travel = servoTravelRange(kind);
   return {
     min: Math.max(travel.min, signal.min - mid),
     max: Math.min(travel.max, signal.max - mid),
@@ -52,9 +67,9 @@ export function servoTravelLimits(mid, isBusServo) {
 
 // Whether min/max sit at a limit set by the center rather than by the
 // travel range, i.e. the firmware has cut (or would cut) them to fit.
-export function servoTravelLimited(config, isBusServo) {
-  const signal = servoSignalRange(isBusServo);
-  const travel = servoTravelRange(isBusServo);
+export function servoTravelLimited(config, kind) {
+  const signal = servoSignalRange(kind);
+  const travel = servoTravelRange(kind);
   const minLimit = signal.min - config.mid;
   const maxLimit = signal.max - config.mid;
   return {
@@ -64,11 +79,21 @@ export function servoTravelLimited(config, isBusServo) {
 }
 
 // Same fix the firmware applies on every servo config write.
-export function clampServoConfig(config, isBusServo) {
-  const signal = servoSignalRange(isBusServo);
+export function clampServoConfig(config, kind) {
+  const signal = servoSignalRange(kind);
   config.mid = Math.min(Math.max(config.mid, signal.min), signal.max);
   config.min = Math.min(Math.max(config.min, -TRAVEL_LIMIT), 0);
   config.max = Math.min(Math.max(config.max, 0), TRAVEL_LIMIT);
   config.min = Math.max(config.min, signal.min - config.mid);
   config.max = Math.min(config.max, signal.max - config.mid);
+}
+
+// The fix API 12.11 firmware applies: the center anywhere a PWM output can
+// go, min/max only to their own limits. The signal range is applied to the
+// output (servoTravelMin/Max() in flight/servos.c), not to the stored values.
+export function clampServoConfigUnified(config) {
+  const pwm = SIGNALS.pwm.signal;
+  config.mid = Math.min(Math.max(config.mid, pwm.min), pwm.max);
+  config.min = Math.min(Math.max(config.min, -TRAVEL_LIMIT), 0);
+  config.max = Math.min(Math.max(config.max, 0), TRAVEL_LIMIT);
 }

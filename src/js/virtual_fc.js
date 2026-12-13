@@ -12,9 +12,16 @@ import { FC } from "@/js/fc.svelte.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { mspHelper } from "@/js/msp/MSPHelper.js";
 import {
+  MAX_SERVOS_UNIFIED,
+  busOutServoCount,
+  unifiedServos,
+} from "@/js/servoLayout.js";
+import {
   BUS_SERVO_OFFSET,
   clampServoConfig,
+  clampServoConfigUnified,
   firmwareLimitsTravel,
+  servoSignalRange,
 } from "@/js/servoLimits.js";
 import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
 import {
@@ -38,6 +45,7 @@ const MAX_SUPPORTED_SERVOS = MAX_SUPPORTED_PWM_SERVOS + BUS_SERVO_CHANNELS;
 const VIRTUAL_PWM_SERVO_COUNT = 4;
 const MIXER_INPUT_COUNT = 29;
 const MIXER_RULE_COUNT = 32;
+const MIXER_RULE_COUNT_12_11 = 48;
 const MAX_MODE_ACTIVATION_CONDITION_COUNT = 20;
 const MAX_ADJUSTMENT_RANGE_COUNT = 42;
 const LED_MAX_STRIP_LENGTH = 32;
@@ -405,19 +413,89 @@ function dataflashReadReply(address, blockSize) {
   return buffer;
 }
 
+// API 12.11, the one servo list: every servo's settings, also those past
+// the current count (msp.c takes any index below 24, and the settings of a
+// servo stay when a bus channel count change hides it). FC.SERVO_CONFIG
+// holds the first FC.CONFIG.servoCount of these, as MSP_SERVO_CONFIGURATIONS
+// would report.
+let virtualServoParams = [];
+
+function defaultServoParam() {
+  return {
+    mid: 1500,
+    min: -700,
+    max: 700,
+    rneg: 500,
+    rpos: 500,
+    rate: 333,
+    speed: 0,
+    flags: 0,
+  };
+}
+
+// pg/bus_servo.c getBusServoCount() and flight/servos.c servoUpdateCount():
+// the servo count is the larger of the PWM servos and the servos the bus
+// outputs set up on a serial port send.
+function updateUnifiedServoCount() {
+  const ports = FC.SERIAL_CONFIG.ports ?? [];
+  const sbus = ports.some((port) => port.functions?.includes("SBUS_OUT"));
+  const fbus = ports.some((port) => port.functions?.includes("FBUS_OUT"));
+  let bus = 0;
+  if (fbus) {
+    bus = Math.max(bus, busOutServoCount(FC.MIXER_CONFIG.fbus_master_channels));
+  }
+  if (sbus) {
+    bus = Math.max(
+      bus,
+      busOutServoCount(Math.min(FC.MIXER_CONFIG.sbus_out_channels, 16)),
+    );
+  }
+  FC.MIXER_CONFIG.bus_servo_count = Math.min(bus, MAX_SERVOS_UNIFIED);
+  FC.CONFIG.servoCount = Math.max(
+    VIRTUAL_PWM_SERVO_COUNT,
+    FC.MIXER_CONFIG.bus_servo_count,
+  );
+  FC.SERVO_CONFIG = virtualServoParams.slice(0, FC.CONFIG.servoCount);
+}
+
+// msp.c MSP_SET_SERVO_CONFIGURATION: U8 index, then mid, min, max, rneg,
+// rpos, rate, speed, flags as 16-bit values (min/max signed).
+function parseServoConfig(bytes) {
+  const u16 = (i) => bytes[1 + 2 * i] | (bytes[2 + 2 * i] << 8);
+  const s16 = (i) => (u16(i) << 16) >> 16;
+  return {
+    mid: u16(0),
+    min: s16(1),
+    max: s16(2),
+    rneg: u16(3),
+    rpos: u16(4),
+    rate: u16(5),
+    speed: u16(6),
+    flags: u16(7),
+  };
+}
+
 // flight/servos.c servoUpdate(), disarmed: an override puts the servo at
 // mid + scale * override, a servo without one stays at mid (there is no
-// mixer here to move it).
+// mixer here to move it). From API 12.11 a servo only on a bus stays in the
+// bus signal range.
 function updateServoOutput(index) {
-  const config = FC.SERVO_CONFIG[index];
+  const unified = unifiedServos(FC.CONFIG.apiVersion);
+  const config = unified ? virtualServoParams[index] : FC.SERVO_CONFIG[index];
   if (!config) return;
   const raw = FC.SERVO_OVERRIDE[index];
   let pos = raw >= -2000 && raw <= 2000 ? raw / 1000 : 0;
   if (config.flags & 1) pos = -pos;
   const travel = (pos > 0 ? config.rpos : config.rneg) * pos;
-  FC.SERVO_DATA[index] = Math.round(
-    config.mid + Math.max(config.min, Math.min(config.max, travel)),
-  );
+  let output = config.mid + Math.max(config.min, Math.min(config.max, travel));
+  if (unified) {
+    const busOnly =
+      index >= VIRTUAL_PWM_SERVO_COUNT &&
+      index < FC.MIXER_CONFIG.bus_servo_count;
+    const signal = servoSignalRange(busOnly ? "bus" : "pwm");
+    output = Math.max(signal.min, Math.min(signal.max, output));
+  }
+  FC.SERVO_DATA[index] = Math.round(output);
 }
 
 // flight/servos.c, flight/mixer.c (API 12.10+): an override sent with a
@@ -750,6 +828,16 @@ export function handleVirtualMessage(code, data) {
     // range. The tab sees the result on its next MSP_SERVO_CONFIGURATIONS poll.
     case MSPCodes.MSP_SET_SERVO_CONFIGURATION: {
       const index = bytes[0];
+      // API 12.11: any servo below 24 by its plain index, also one past the
+      // count; the min/max are kept, the signal range applies to the output.
+      if (unifiedServos(FC.CONFIG.apiVersion)) {
+        if (index < MAX_SERVOS_UNIFIED && bytes.length === 17) {
+          Object.assign(virtualServoParams[index], parseServoConfig(bytes));
+          clampServoConfigUnified(virtualServoParams[index]);
+        }
+        updateServoOutput(index);
+        break;
+      }
       const config = FC.SERVO_CONFIG[index];
       if (config && firmwareLimitsTravel(FC.CONFIG.apiVersion)) {
         clampServoConfig(config, index >= BUS_SERVO_OFFSET);
@@ -796,6 +884,29 @@ export function handleVirtualMessage(code, data) {
       updateTailMotorFlag();
       break;
 
+    // API 12.11: the servo list as the FC holds it now
+    case MSPCodes.MSP_SERVO_CONFIGURATIONS:
+      if (unifiedServos(FC.CONFIG.apiVersion)) {
+        updateUnifiedServoCount();
+      }
+      break;
+
+    // msp.c (API 12.11): the bus channel counts are taken from the next
+    // frame, and the servo count follows at once. The tab has set the
+    // values in FC.MIXER_CONFIG already; one the output does not offer is
+    // not kept.
+    case MSPCodes.MSP_SET_MIXER_CONFIG:
+      if (unifiedServos(FC.CONFIG.apiVersion)) {
+        if (![8, 12, 16].includes(FC.MIXER_CONFIG.sbus_out_channels)) {
+          FC.MIXER_CONFIG.sbus_out_channels = 16;
+        }
+        if (![8, 12, 16, 24].includes(FC.MIXER_CONFIG.fbus_master_channels)) {
+          FC.MIXER_CONFIG.fbus_master_channels = 16;
+        }
+        updateUnifiedServoCount();
+      }
+      break;
+
     // flight/servos.c setTailOutput() (API 12.10): moves the tail pin
     // between SERVO 4 and MOTOR 2. The FC uses it after a reboot, which
     // the virtual FC doesn't have, so the motor count follows at once.
@@ -817,6 +928,11 @@ export function handleVirtualMessage(code, data) {
     // reports its PWM servos plus all 18 bus channels (msp.c, MSP_STATUS
     // and hasBusServosConfigured()).
     case MSPCodes.MSP_SET_SERIAL_CONFIG: {
+      // API 12.11: the bus servos follow the bus channel count instead
+      if (unifiedServos(FC.CONFIG.apiVersion)) {
+        updateUnifiedServoCount();
+        break;
+      }
       const hasBusPort =
         semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_9) &&
         FC.SERIAL_CONFIG.ports.some(
@@ -1374,13 +1490,18 @@ export function applyVirtualConfig() {
     }
   }
 
-  FC.MIXER_RULES = Array.from({ length: MIXER_RULE_COUNT }, () => ({
-    oper: 0,
-    src: 0,
-    dst: 0,
-    offset: 0,
-    weight: 0,
-  }));
+  const unified = unifiedServos(FC.CONFIG.apiVersion);
+
+  FC.MIXER_RULES = Array.from(
+    { length: unified ? MIXER_RULE_COUNT_12_11 : MIXER_RULE_COUNT },
+    () => ({
+      oper: 0,
+      src: 0,
+      dst: 0,
+      offset: 0,
+      weight: 0,
+    }),
+  );
 
   FC.MIXER_OVERRIDE = new Array(MIXER_INPUT_COUNT).fill(MIXER_OVERRIDE_OFF);
 
@@ -1407,6 +1528,26 @@ export function applyVirtualConfig() {
   FC.BUS_SERVO_CONFIG = Array.from({ length: BUS_SERVO_CHANNELS }, (_, i) =>
     i < 8 ? 0 : 1,
   ); // BUS_SERVO_SOURCE_MIXER : BUS_SERVO_SOURCE_RX
+
+  // API 12.11: one list of 24 servos with the same defaults (pg/servos.c),
+  // both bus outputs built with 16 channels (pg/sbus_output.c,
+  // pg/fbus_master.c), and no bus source any more.
+  if (unified) {
+    virtualServoParams = Array.from(
+      { length: MAX_SERVOS_UNIFIED },
+      defaultServoParam,
+    );
+    FC.SERVO_DATA = new Array(MAX_SERVOS_UNIFIED).fill(1500);
+    FC.SERVO_OVERRIDE = new Array(MAX_SERVOS_UNIFIED).fill(SERVO_OVERRIDE_OFF);
+    FC.BUS_SERVO_CONFIG = [];
+    Object.assign(FC.MIXER_CONFIG, {
+      sbus_out_channels: 16,
+      fbus_master_channels: 16,
+      bus_servo_count: 0,
+      pwm_servo_count: VIRTUAL_PWM_SERVO_COUNT,
+    });
+    updateUnifiedServoCount();
+  }
 
   // Modes, src/main/msp/msp.c: unused slots report ARM on channel 0
   FC.MODE_RANGES = Array.from(

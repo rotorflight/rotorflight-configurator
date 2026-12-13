@@ -227,6 +227,10 @@ class FlightController {
       coll_geo_correction:        0,
       coll_tilt_correction_pos:   0,
       coll_tilt_correction_neg:   0,
+      sbus_out_channels:          0,
+      fbus_master_channels:       0,
+      bus_servo_count:            0,
+      pwm_servo_count:            0,
     };
 
     this.MIXER_INPUTS =             [];

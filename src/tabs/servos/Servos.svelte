@@ -20,18 +20,28 @@
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { reinitialiseConnection } from "@/js/serial_backend";
   import {
+    FBUS_CHANNEL_COUNTS,
+    SBUS_CHANNEL_COUNTS,
+    busOutServoCount,
+    servoList,
+    unifiedServos,
+  } from "@/js/servoLayout.js";
+  import {
     firmwareLimitsTravel,
     servoSignalRange,
     servoTravelLimited,
   } from "@/js/servoLimits.js";
+  import {
+    RC_CHANNEL_COUNT,
+    builtinOutputSet,
+    passthroughChannel,
+    rcChannelInput,
+    setPassthrough,
+  } from "@/tabs/mixer/rules.js";
 
   import ServoConfigTable from "./ServoConfigTable.svelte";
   import ServoOverrideTable from "./ServoOverrideTable.svelte";
 
-  const MAX_SERVOS = 8;
-  const MAX_SERVOS_12_9 = 26;
-  const BUS_SERVO_OFFSET = 8;
-  const BUS_SERVO_CHANNELS = 18;
   const OVERRIDE_OFF = 2001;
 
   let loading = $state(true);
@@ -63,59 +73,119 @@
   let supportsBusServos = $derived(
     semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_9),
   );
-  let hasFbusOrSbus = $derived(
-    FC.SERIAL_CONFIG.ports.some(
-      (port) =>
-        port.functions.includes("FBUS_OUT") ||
-        port.functions.includes("SBUS_OUT"),
-    ),
-  );
-  let maxServos = $derived(supportsBusServos ? MAX_SERVOS_12_9 : MAX_SERVOS);
-  let busActive = $derived(supportsBusServos && hasFbusOrSbus);
 
-  // FC.CONFIG.servoCount includes bus servos once FBUS/SBUS is active, so it
-  // can't be used directly to bound "PWM-only" logic (unusual-value
-  // warnings, the legacy servoCount-based consistency checks) -- this is the
-  // actual PWM servo count either way.
-  let pwmServoCount = $derived(
-    busActive
-      ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
-      : Math.min(FC.CONFIG.servoCount, maxServos),
-  );
+  // API 12.11: one list of servos, servo N on PWM output N and bus channel
+  // N. Before, the bus servos were a second list (see servoLayout.js).
+  let unified = $derived(unifiedServos(FC.CONFIG.apiVersion));
 
-  let pwmServos = $derived.by(() => {
-    const list = [];
-    for (let index = 0; index < pwmServoCount; index++) {
-      list.push({
-        index,
-        isBusServo: false,
-        label: `${index + 1}`,
-        mspIndex: index,
-      });
-    }
-    return list;
+  let allServos = $derived(servoList(FC));
+  let pwmServos = $derived(
+    unified ? allServos : allServos.filter((servo) => !servo.isBusServo),
+  );
+  let busServos = $derived(
+    unified ? [] : allServos.filter((servo) => servo.isBusServo),
+  );
+  let pwmServoCount = $derived(allServos.filter((servo) => servo.pwm).length);
+  // The servos the PWM-only warnings below look at
+  let pwmOnlyServos = $derived(allServos.filter((servo) => servo.pwm));
+
+  // Bus outputs set up on a serial port, and the channel count of each
+  let hasSbusPort = $derived(
+    FC.SERIAL_CONFIG.ports.some((port) => port.functions.includes("SBUS_OUT")),
+  );
+  let hasFbusPort = $derived(
+    FC.SERIAL_CONFIG.ports.some((port) => port.functions.includes("FBUS_OUT")),
+  );
+  let showSbusChannels = $derived(
+    unified && hasSbusPort && FC.MIXER_CONFIG.sbus_out_channels > 0,
+  );
+  let showFbusChannels = $derived(
+    unified && hasFbusPort && FC.MIXER_CONFIG.fbus_master_channels > 0,
+  );
+  let initialChannels;
+
+  // What each servo drives, for the note above the table: "S1-S4 on PWM
+  // outputs, S1-S18 on SBUS". Only with the one servo list.
+  let outputNote = $derived.by(() => {
+    if (!unified) return "";
+    const pwm = FC.MIXER_CONFIG.pwm_servo_count ?? 0;
+    const bus = FC.MIXER_CONFIG.bus_servo_count ?? 0;
+    const busName =
+      hasSbusPort && hasFbusPort
+        ? $i18n.t("servoOutputBusBoth")
+        : hasSbusPort
+          ? "SBUS"
+          : "FBUS";
+    const parts = [];
+    if (pwm > 0) parts.push($i18n.t("servoOutputPwmNote", { 1: pwm }));
+    if (bus > 0)
+      parts.push($i18n.t("servoOutputBusNote", { 1: bus, 2: busName }));
+    return parts.join(" ");
   });
 
-  let busServos = $derived.by(() => {
-    if (!busActive) {
-      return [];
-    }
+  // RC passthrough per servo (API 12.11): a mixer rule, staged here and
+  // sent on save like the Mixer tab does. The swash and tail outputs are
+  // the built-in mixer's and are not offered.
+  let rulesLoaded = $state(false);
+  let origRules = [];
+  let builtin = $derived(builtinOutputSet(FC.MIXER_CONFIG));
+  let passthroughServos = $derived(
+    unified && rulesLoaded
+      ? allServos.filter((servo) => !builtin.has(servo.index + 1))
+      : [],
+  );
+  const rcChannels = Array.from({ length: RC_CHANNEL_COUNT }, (_, i) => i + 1);
 
-    const displayCount = Math.min(BUS_SERVO_CHANNELS, 16);
-    const list = [];
-    for (let i = 0; i < displayCount; i++) {
-      const index = pwmServoCount + i;
-      list.push({
-        index,
-        isBusServo: true,
-        label: `${i + 1}`,
-        mspIndex: BUS_SERVO_OFFSET + i,
-      });
+  async function loadRules() {
+    await MSP.promise(MSPCodes.MSP_MIXER_RULES);
+    while (FC.MIXER_RULES.length < Mixer.RULE_COUNT_12_11) {
+      FC.MIXER_RULES.push(Mixer.nullRule());
     }
-    return list;
-  });
+    origRules = Mixer.cloneRules(FC.MIXER_RULES);
+    rulesLoaded = true;
+  }
 
-  let allServos = $derived([...pwmServos, ...busServos]);
+  function onPassthroughChange(servo, channel) {
+    if (
+      setPassthrough(FC.MIXER_RULES, servo.index + 1, channel, Mixer.nullRule)
+    ) {
+      dirty = true;
+    } else if (channel > 0) {
+      GUI.log($i18n.t("servoPassthroughNoRule"));
+      // show the rule as it is again
+      FC.MIXER_RULES = Mixer.cloneRules(FC.MIXER_RULES);
+    }
+  }
+
+  async function sendRules() {
+    for (let index = 0; index < FC.MIXER_RULES.length; index++) {
+      if (Mixer.compareRule(FC.MIXER_RULES[index], origRules[index])) continue;
+      await new Promise((resolve) => mspHelper.sendMixerRule(index, resolve));
+    }
+    origRules = Mixer.cloneRules(FC.MIXER_RULES);
+  }
+
+  async function setBusChannels(key, count) {
+    FC.MIXER_CONFIG[key] = count;
+    dirty = true;
+    await MSP.promise(
+      MSPCodes.MSP_SET_MIXER_CONFIG,
+      mspHelper.crunch(MSPCodes.MSP_SET_MIXER_CONFIG),
+    );
+    await reloadServoList();
+  }
+
+  // The FC works the servo count out again at once, so the lists change
+  // length. Servos that just appeared keep the FC's values for a revert.
+  async function reloadServoList() {
+    await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
+    await MSP.promise(MSPCodes.MSP_STATUS);
+    await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
+    await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
+    for (let i = initialConfig.length; i < FC.SERVO_CONFIG.length; i++) {
+      initialConfig.push($state.snapshot(FC.SERVO_CONFIG[i]));
+    }
+  }
 
   // Servos whose Min/Max the firmware has cut because center + travel would
   // leave the signal range. The value snaps back to the limit when read back,
@@ -125,8 +195,8 @@
     return servos.flatMap((servo) => {
       const config = FC.SERVO_CONFIG[servo.index];
       if (!config) return [];
-      const limited = servoTravelLimited(config, servo.isBusServo);
-      const signal = servoSignalRange(servo.isBusServo);
+      const limited = servoTravelLimited(config, servo.signal);
+      const signal = servoSignalRange(servo.signal);
       const notes = [];
       if (limited.max) {
         notes.push(
@@ -243,7 +313,7 @@
     const SERVOS = FC.SERVO_CONFIG;
     const FLAG_GEOCOR = 2;
 
-    for (let index = 0; index < pwmServoCount; index++) {
+    for (const { index } of pwmOnlyServos) {
       const servo = SERVOS[index];
       if (!servo) continue;
 
@@ -280,14 +350,21 @@
     await MSP.promise(MSPCodes.MSP_SERIAL_CONFIG);
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
-    if (supportsBusServos) {
+    if (supportsBusServos && !unified) {
       await MSP.promise(MSPCodes.MSP_BUS_SERVO_CONFIG);
     }
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO);
+    if (unified) {
+      await loadRules();
+    }
 
     initialConfig = $state.snapshot(FC.SERVO_CONFIG);
     initialCollectiveTrim = FC.MIXER_CONFIG.swash_trim[2];
+    initialChannels = {
+      sbus: FC.MIXER_CONFIG.sbus_out_channels,
+      fbus: FC.MIXER_CONFIG.fbus_master_channels,
+    };
     overrideEnabled = allServos.some((servo) => {
       const raw = FC.SERVO_OVERRIDE[servo.mspIndex];
       return raw >= -2000 && raw <= 2000;
@@ -327,9 +404,16 @@
 
   export async function onSave() {
     await new Promise((resolve) => mspHelper.sendServoConfigurations(resolve));
+    if (rulesLoaded) {
+      await sendRules();
+    }
     await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
     GUI.log($i18n.t("eepromSaved"));
     initialCollectiveTrim = FC.MIXER_CONFIG.swash_trim[2];
+    initialChannels = {
+      sbus: FC.MIXER_CONFIG.sbus_out_channels,
+      fbus: FC.MIXER_CONFIG.fbus_master_channels,
+    };
 
     if (needReboot) {
       MSP.send_message(MSPCodes.MSP_SET_REBOOT);
@@ -343,15 +427,36 @@
   }
 
   export async function onRevert() {
-    if (FC.MIXER_CONFIG.swash_trim[2] !== initialCollectiveTrim) {
+    const channelsChanged =
+      unified &&
+      (FC.MIXER_CONFIG.sbus_out_channels !== initialChannels.sbus ||
+        FC.MIXER_CONFIG.fbus_master_channels !== initialChannels.fbus);
+    if (
+      FC.MIXER_CONFIG.swash_trim[2] !== initialCollectiveTrim ||
+      channelsChanged
+    ) {
       FC.MIXER_CONFIG.swash_trim[2] = initialCollectiveTrim;
+      FC.MIXER_CONFIG.sbus_out_channels = initialChannels.sbus;
+      FC.MIXER_CONFIG.fbus_master_channels = initialChannels.fbus;
       await MSP.promise(
         MSPCodes.MSP_SET_MIXER_CONFIG,
         mspHelper.crunch(MSPCodes.MSP_SET_MIXER_CONFIG),
       );
     }
+    if (rulesLoaded) {
+      FC.MIXER_RULES = Mixer.cloneRules(origRules);
+    }
+    // Every servo seen since loading, also those past the count now: an edit
+    // to a servo that was only shown for a while is undone too.
     FC.SERVO_CONFIG = initialConfig;
     await new Promise((resolve) => mspHelper.sendServoConfigurations(resolve));
+    if (channelsChanged) {
+      await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
+      await MSP.promise(MSPCodes.MSP_STATUS);
+      await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
+      await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
+      initialConfig = $state.snapshot(FC.SERVO_CONFIG);
+    }
     dirty = false;
     needReboot = false;
   }
@@ -377,7 +482,62 @@
 {/snippet}
 
 <Page {header} {loading} toolbar={showToolbar && toolbar}>
-  <Section label="servoConfigurationPwm">
+  {#if showSbusChannels || showFbusChannels}
+    <Section label="servoBusOutputs" summary="servoBusOutputsHelp">
+      <div class="bus-channels">
+        {#if showSbusChannels}
+          <label for="servo-sbus-channels">{$i18n.t("servoSbusChannels")}</label
+          >
+          <select
+            id="servo-sbus-channels"
+            value={FC.MIXER_CONFIG.sbus_out_channels}
+            onchange={(e) =>
+              setBusChannels(
+                "sbus_out_channels",
+                Number(e.currentTarget.value),
+              )}
+          >
+            {#each SBUS_CHANNEL_COUNTS as count (count)}
+              <option value={count}>
+                {$i18n.t("servoBusChannelOption", {
+                  1: count,
+                  2: busOutServoCount(count),
+                })}
+              </option>
+            {/each}
+          </select>
+        {/if}
+        {#if showFbusChannels}
+          <label for="servo-fbus-channels">{$i18n.t("servoFbusChannels")}</label
+          >
+          <select
+            id="servo-fbus-channels"
+            value={FC.MIXER_CONFIG.fbus_master_channels}
+            onchange={(e) =>
+              setBusChannels(
+                "fbus_master_channels",
+                Number(e.currentTarget.value),
+              )}
+          >
+            {#each FBUS_CHANNEL_COUNTS as count (count)}
+              <option value={count}>
+                {$i18n.t("servoBusChannelOption", {
+                  1: count,
+                  2: busOutServoCount(count),
+                })}
+              </option>
+            {/each}
+          </select>
+        {/if}
+      </div>
+    </Section>
+  {/if}
+
+  <Section label={unified ? "servoConfiguration" : "servoConfigurationPwm"}>
+    {#if outputNote}
+      <p class="output-note">{outputNote}</p>
+    {/if}
+
     {#if warnings.typeNotes.length > 0 || warnings.unusualRate || warnings.unusualGeoCor}
       <div class="note">
         {#each warnings.typeNotes as note (note)}
@@ -448,13 +608,14 @@
       <ServoConfigTable
         servos={pwmServos}
         {hasExtendedServoScale}
+        {unified}
         {onFieldChange}
         {onRateChange}
       />
     </div>
   </Section>
 
-  {#if busActive}
+  {#if busServos.length > 0}
     <Section label="servoConfigurationBus">
       {#if busLimitNotes.length > 0}
         <div class="note">
@@ -476,6 +637,39 @@
     </Section>
   {/if}
 
+  {#if passthroughServos.length > 0}
+    <Section label="servoPassthrough" summary="servoPassthroughHelp">
+      <div class="passthrough">
+        {#each passthroughServos as servo (servo.index)}
+          {@const channel = passthroughChannel(FC.MIXER_RULES, servo.index + 1)}
+          <label for="servo-passthrough-{servo.index}">
+            {$i18n.t("servoNumber")}
+            {servo.label}
+          </label>
+          {#if channel < 0}
+            <span class="passthrough-other">
+              {$i18n.t("servoPassthroughOtherRules")}
+            </span>
+          {:else}
+            <select
+              id="servo-passthrough-{servo.index}"
+              value={channel}
+              onchange={(e) =>
+                onPassthroughChange(servo, Number(e.currentTarget.value))}
+            >
+              <option value={0}>{$i18n.t("servoPassthroughNone")}</option>
+              {#each rcChannels as rc (rc)}
+                <option value={rc}>
+                  {$i18n.t(Mixer.inputNames[rcChannelInput(rc)])}
+                </option>
+              {/each}
+            </select>
+          {/if}
+        {/each}
+      </div>
+    </Section>
+  {/if}
+
   <Section label="servoOverride" summary="servoOverrideHelp">
     <div class="override-toggle">
       <Switch
@@ -493,11 +687,11 @@
   </Section>
 
   {#if overrideEnabled}
-    <Section label="servoOverridePwm">
+    <Section label={unified ? "servoOverride" : "servoOverridePwm"}>
       <ServoOverrideTable servos={pwmServos} />
     </Section>
 
-    {#if busActive}
+    {#if busServos.length > 0}
       <Section label="servoOverrideBus">
         <ServoOverrideTable servos={busServos} />
       </Section>
@@ -557,6 +751,33 @@
 
   .note p + p {
     margin-top: 6px;
+  }
+
+  .bus-channels {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px;
+  }
+
+  .passthrough {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 260px);
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px;
+  }
+
+  .passthrough-other {
+    color: var(--color-text-soft);
+    font-size: 0.85rem;
+  }
+
+  .output-note {
+    margin: 4px 8px 8px;
+    color: var(--color-text-soft);
+    font-size: 0.85rem;
   }
 
   .override-toggle {

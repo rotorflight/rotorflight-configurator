@@ -17,10 +17,8 @@
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import {
     BUS_SOURCE_MIXER,
-    busLabelFor,
-    busServoCount,
-    busServosActive,
-    pwmServoCount,
+    servoOutputLayout,
+    unifiedServos,
   } from "@/js/servoLayout.js";
 
   import {
@@ -41,13 +39,18 @@
   let { onchange } = $props();
 
   // The table works in fixed slots: a row's position is its real
-  // firmware slot index. Mixer.RULE_COUNT is the authority on how many
-  // there are (it matches firmware's MIXER_RULE_COUNT) rather than
-  // whatever length the last MSP read happened to produce - padding
-  // here means the blank row always has a slot to write into, and
-  // sendDirty() always has an original to compare against.
+  // firmware slot index. The rule count of the API version is the
+  // authority on how many there are (it matches firmware's
+  // MIXER_RULE_COUNT) rather than whatever length the last MSP read
+  // happened to produce - padding here means the blank row always has a
+  // slot to write into, and sendDirty() always has an original to compare
+  // against.
+  const ruleCapacity = unifiedServos(FC.CONFIG.apiVersion)
+    ? Mixer.RULE_COUNT_12_11
+    : Mixer.RULE_COUNT;
+
   function padToCapacity() {
-    while (FC.MIXER_RULES.length < Mixer.RULE_COUNT) {
+    while (FC.MIXER_RULES.length < ruleCapacity) {
       FC.MIXER_RULES.push(Mixer.nullRule());
     }
   }
@@ -82,27 +85,11 @@
   let groups = $derived(computeRuleGroups(rules, count));
   let builtin = $derived(builtinOutputSet(FC.MIXER_CONFIG));
 
-  // Which outputs this board actually has. Not just FC.CONFIG.servoCount:
-  // that counts bus servos too once the bus is running, while the three
-  // kinds of output sit at fixed index ranges that a single total can't
-  // describe. See servoLayout.js.
-  let busActive = $derived(
-    busServosActive(FC.CONFIG.apiVersion, FC.SERIAL_CONFIG?.ports),
-  );
-
-  let layout = $derived({
-    pwmServos: pwmServoCount(
-      busActive,
-      FC.SERVO_CONFIG?.length ?? 0,
-      FC.CONFIG.servoCount,
-    ),
-    busServos: busServoCount(busActive),
-    motors: FC.CONFIG.motorCount,
-    // Which bus channels follow the mixer rather than the RX, and what
-    // to call the bus in labels ("SBUS"/"FBUS", or "" for both).
-    busSources: FC.BUS_SERVO_CONFIG,
-    busLabel: busLabelFor(FC.SERIAL_CONFIG?.ports),
-  });
+  // Which outputs this board actually has: the PWM servos, the bus
+  // channels, which bus channels follow the mixer rather than the RX
+  // (before API 12.11), and what to call the bus in labels. See
+  // servoLayout.js.
+  let layout = $derived(servoOutputLayout(FC));
 
   let hasSpareOutput = $derived(anyOutputAvailable(builtin, layout));
 
@@ -114,7 +101,7 @@
 
   // A trailing blank row is offered whenever there's both a free slot and
   // somewhere for a new rule to point. Editing any field in it commits it.
-  let showBlankRow = $derived(count < Mixer.RULE_COUNT && hasSpareOutput);
+  let showBlankRow = $derived(count < ruleCapacity && hasSpareOutput);
 
   let inputOptions = $derived(
     Mixer.inputNames.map((name, value) => ({ value, label: $i18n.t(name) })),
@@ -381,7 +368,7 @@
       <Tooltip help="mixerCustomRulesHelp" />
     {/snippet}
     <div class="grow"></div>
-    <span class="count">{count} / {Mixer.RULE_COUNT}</span>
+    <span class="count">{count} / {ruleCapacity}</span>
   </div>
 {/snippet}
 
@@ -507,7 +494,7 @@
         />
         <span class="actions"></span>
       </div>
-    {:else if count < Mixer.RULE_COUNT}
+    {:else if count < ruleCapacity}
       <div class="empty">
         <InfoNote message="mixerNoSpareOutput" />
       </div>

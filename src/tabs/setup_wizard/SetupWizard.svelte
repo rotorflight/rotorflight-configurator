@@ -20,6 +20,7 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { bit_check, reinitialiseConnection } from "@/js/serial_backend";
+  import { unifiedServos } from "@/js/servoLayout.js";
 
   import StepConnect from "./StepConnect.svelte";
   import StepDirection from "./StepDirection.svelte";
@@ -144,11 +145,15 @@
           port.functions?.includes("SBUS_OUT"),
       ),
   );
+  // From API 12.11 the servo list is plain (servo N is PWM output N and bus
+  // channel N), so every servo the FC reports counts.
   let servoCount = $derived(
     Math.min(
-      busActive
-        ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
-        : (FC.CONFIG.servoCount ?? 0),
+      unifiedServos(FC.CONFIG.apiVersion)
+        ? FC.SERVO_CONFIG.length
+        : busActive
+          ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
+          : (FC.CONFIG.servoCount ?? 0),
       PWM_SERVO_SLOTS,
       FC.SERVO_CONFIG.length,
     ),

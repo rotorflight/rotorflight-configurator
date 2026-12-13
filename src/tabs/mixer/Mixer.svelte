@@ -25,6 +25,7 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { reinitialiseConnection } from "@/js/serial_backend";
+  import { unifiedServos } from "@/js/servoLayout.js";
   import {
     TAIL_OUTPUT,
     TAIL_RESULT,
@@ -284,7 +285,11 @@
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
     // Which bus channels follow the mixer rather than passing the RX
     // through -- a rule can only drive one that does.
-    if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_9)) {
+    // Gone from API 12.11: every bus channel follows the mixer.
+    if (
+      semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_9) &&
+      !unifiedServos(FC.CONFIG.apiVersion)
+    ) {
       await MSP.promise(MSPCodes.MSP_BUS_SERVO_CONFIG);
     }
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);

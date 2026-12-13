@@ -4,6 +4,7 @@ import {
     API_VERSION_12_7,
     API_VERSION_12_8,
     API_VERSION_12_9,
+    API_VERSION_12_11,
     CONFIGURATOR,
 } from "@/js/configurator.svelte.js";
 import { defaultHuffmanTree, defaultHuffmanLenIndex } from "@/js/default_huffman_tree.js";
@@ -1054,6 +1055,15 @@ MspHelper.prototype.process_data = function(dataHandler) {
                 if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_8)) {
                     FC.MIXER_CONFIG.coll_tilt_correction_pos = data.read8();
                     FC.MIXER_CONFIG.coll_tilt_correction_neg = data.read8();
+                }
+                // API 12.11, the one servo list: bus output channel counts
+                // (0 when not built), the servos the bus outputs send and
+                // the PWM servo count
+                if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_11) && data.remaining() >= 4) {
+                    FC.MIXER_CONFIG.sbus_out_channels = data.readU8();
+                    FC.MIXER_CONFIG.fbus_master_channels = data.readU8();
+                    FC.MIXER_CONFIG.bus_servo_count = data.readU8();
+                    FC.MIXER_CONFIG.pwm_servo_count = data.readU8();
                 }
                 break;
             }
@@ -2138,6 +2148,12 @@ MspHelper.prototype.crunch = function(code) {
             if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_8)) {
                 buffer.push8(FC.MIXER_CONFIG.coll_tilt_correction_pos)
                     .push8(FC.MIXER_CONFIG.coll_tilt_correction_neg);
+            }
+            // API 12.11: the bus output channel counts. 0 (not built) keeps
+            // the FC's setting.
+            if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_11)) {
+                buffer.push8(FC.MIXER_CONFIG.sbus_out_channels ?? 0)
+                    .push8(FC.MIXER_CONFIG.fbus_master_channels ?? 0);
             }
             break;
         }

@@ -11330,6 +11330,60 @@
     "servoOverridePwm": {
         "message": "PWM Servo Override"
     },
+    "servoPassthrough": {
+        "message": "Receiver Passthrough"
+    },
+    "servoPassthroughHelp": {
+        "message": "Passes an RC channel straight to a servo with a mixer rule (Set, weight 1000), so the servo follows the receiver 1:1 at its default center (1500) and scale (500). This replaces the RX source of bus channels on older firmware. The servo's own settings (center, scale, limits, reverse) still apply. The rule shows on the Mixer tab too."
+    },
+    "servoPassthroughNone": {
+        "message": "Off"
+    },
+    "servoPassthroughOtherRules": {
+        "message": "Driven by mixer rules (see the Mixer tab)"
+    },
+    "servoPassthroughNoRule": {
+        "message": "No free mixer rule left"
+    },
+    "servoBusOutputs": {
+        "message": "Bus Servo Outputs"
+    },
+    "servoBusOutputsHelp": {
+        "message": "Servo N is sent on PWM output N and on channel N of the SBUS and F.Bus outputs alike. Set how many channels each bus output sends. With 16 channels, servos 17 and 18 are the two digital channels (on at 1500us and above)."
+    },
+    "servoSbusChannels": {
+        "message": "SBUS output channels"
+    },
+    "servoFbusChannels": {
+        "message": "F.Bus output channels"
+    },
+    "servoBusChannelOption": {
+        "message": "{{1}} channels (S1-S{{2}})"
+    },
+    "servoOutputPwmNote": {
+        "message": "Servos 1-{{1}} have PWM outputs."
+    },
+    "servoOutputBusNote": {
+        "message": "Servos 1-{{1}} are sent on {{2}}."
+    },
+    "servoOutputBusBoth": {
+        "message": "SBUS and F.Bus"
+    },
+    "servoOutputTagPwm": {
+        "message": "PWM"
+    },
+    "servoOutputTagBus": {
+        "message": "Bus"
+    },
+    "servoOutputTagBoth": {
+        "message": "PWM + Bus"
+    },
+    "servoOutputTagNone": {
+        "message": "Unused"
+    },
+    "servoRateBusOnly": {
+        "message": "This servo has no PWM output: the bus output sets its update rate."
+    },
     "firmwareFlasherButtonLoadLocalShort": {
         "message": "Load Local"
     },
