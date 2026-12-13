@@ -1038,6 +1038,10 @@ export function handleVirtualMessage(code, data) {
           bytes.slice(0, 8),
         );
       }
+      if (bytes.length >= 10) {
+        FC.FBUS_MASTER_CONFIG.pinSwap = bytes[8] !== 0;
+        FC.FBUS_MASTER_CONFIG.inverted = bytes[9] !== 0;
+      }
       break;
 
     case MSPCodes.MSP2_GET_SRXL2_ESC_CONFIG:
@@ -1546,6 +1550,8 @@ export function applyVirtualConfig() {
       bus_servo_count: 0,
       pwm_servo_count: VIRTUAL_PWM_SERVO_COUNT,
     });
+    // F.Bus port wiring (MSP2_GET_FBUS_MASTER_CONFIG version 2)
+    Object.assign(FC.FBUS_MASTER_CONFIG, { pinSwap: false, inverted: false });
     updateUnifiedServoCount();
   }
 

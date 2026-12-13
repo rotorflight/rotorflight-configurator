@@ -622,13 +622,18 @@ MspHelper.prototype.process_data = function(dataHandler) {
             }
 
             case MSPCodes.MSP2_GET_FBUS_MASTER_CONFIG: {
-                data.readU8(); // payload version, unused for now
+                const version = data.readU8();
                 const forwardedSensors = [];
                 // matches FBUS_MASTER_MAX_FORWARDED_SENSORS in pg/fbus_master.h
                 for (let i = 0; i < 8; i++) {
                     forwardedSensors.push(data.readU8());
                 }
                 FC.FBUS_MASTER_CONFIG.forwardedSensors = forwardedSensors;
+                // Payload version 2: the port wiring. Null on older firmware,
+                // which neither sends nor takes it.
+                const wiring = version >= 2 && data.remaining() >= 2;
+                FC.FBUS_MASTER_CONFIG.pinSwap = wiring ? data.readU8() !== 0 : null;
+                FC.FBUS_MASTER_CONFIG.inverted = wiring ? data.readU8() !== 0 : null;
                 break;
             }
 
@@ -2363,6 +2368,11 @@ MspHelper.prototype.crunch = function(code) {
             // matches FBUS_MASTER_MAX_FORWARDED_SENSORS in pg/fbus_master.h
             for (let i = 0; i < 8; i++) {
                 buffer.push8(FC.FBUS_MASTER_CONFIG.forwardedSensors[i] ?? 0xFF);
+            }
+            // Port wiring only to firmware that sent it (payload version 2)
+            if (FC.FBUS_MASTER_CONFIG.pinSwap != null) {
+                buffer.push8(FC.FBUS_MASTER_CONFIG.pinSwap ? 1 : 0)
+                      .push8(FC.FBUS_MASTER_CONFIG.inverted ? 1 : 0);
             }
             break;
         }

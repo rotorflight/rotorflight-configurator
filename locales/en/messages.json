@@ -557,11 +557,83 @@
     "setupWizardServosMissing": {
         "message": "This setup needs servo $1, but the flight controller has only $2 servo outputs. Check the resource mapping on the Remap FC tab."
     },
+    "setupWizardStep_busOutput": {
+        "message": "Servo bus"
+    },
+    "setupWizardBusIntro": {
+        "message": "A bus output (F.Bus or SBUS) sends every servo on one wire, so a model can have more servos than the board has pins. Servo N is sent on PWM output N and on bus channel N. Skip this step with Next if all servos are on PWM pins."
+    },
+    "setupWizardBusOlderFirmware": {
+        "message": "On this firmware bus servos are a list of their own. Set the bus output up on the Configuration tab and the bus servos on the Servos tab."
+    },
+    "setupWizardBusNotBuilt": {
+        "message": "This firmware has no bus servo output (F.Bus or SBUS)."
+    },
+    "setupWizardBusProtocolTitle": {
+        "message": "Bus protocol"
+    },
+    "setupWizardBusProtocolNone": {
+        "message": "None (PWM servos only)"
+    },
+    "setupWizardBusProtocolHelp": {
+        "message": "F.Bus for FrSky XACT servos (two-way: the servos answer). SBUS for most other bus servos (one-way)."
+    },
+    "setupWizardBusPortTitle": {
+        "message": "Port"
+    },
+    "setupWizardBusPortNone": {
+        "message": "Choose a free port for the bus output."
+    },
+    "setupWizardBusChannelsTitle": {
+        "message": "Channels"
+    },
+    "setupWizardBusChannelsHelp": {
+        "message": "How many servos the bus carries. Fewer channels give shorter frames."
+    },
+    "setupWizardBusSignalTitle": {
+        "message": "Signal"
+    },
+    "setupWizardBusDevices": {
+        "message": "{{1}} F.Bus device(s) answer"
+    },
+    "setupWizardBusNoDevices": {
+        "message": "No F.Bus device answers"
+    },
+    "setupWizardBusSbusSignal": {
+        "message": "SBUS is one-way: check it on the servo steps by watching the servos move."
+    },
+    "setupWizardBusFbusSignal": {
+        "message": "F.Bus servos answer the flight controller, so a servo that answers shows the wiring is right. Changes to the port apply after the reboot."
+    },
+    "setupWizardBusOnTxPin": {
+        "message": "F.Bus is on the TX pin of {{1}}."
+    },
+    "setupWizardBusOnRxPin": {
+        "message": "F.Bus is on the RX pin of {{1}} (pins swapped)."
+    },
+    "setupWizardBusOtherPin": {
+        "message": "Use the other pin"
+    },
+    "setupWizardBusOtherPinHelp": {
+        "message": "F.Bus runs on one wire. The S.BUS connector is the UART's RX pin, so F.Bus there needs the pins swapped; the wizard sets that for you. If nothing answers after the reboot, try the other pin."
+    },
+    "setupWizardBusPinFixed": {
+        "message": "This firmware does not report the F.Bus pin. F.Bus runs on the UART's TX pin unless fbus_master_pinswap is set in the CLI."
+    },
+    "setupWizardBusOpenServos": {
+        "message": "Open the Servos tab"
+    },
     "setupWizardBusServos": {
         "message": "Bus servos (F.BUS / S.BUS out) are on. The wizard sets up the PWM servo outputs only; set up bus servos on the Servos tab."
     },
     "setupWizardRebootNeeded": {
         "message": "These settings take effect after a reboot. The wizard opens again on this step afterwards."
+    },
+    "setupWizardServoTypeBusOnly": {
+        "message": "These servos are on the bus only: the bus carries their position, so there is no type or frame rate to set."
+    },
+    "setupWizardServoTypeShared": {
+        "message": "Servo(s) {{1}} are sent on a PWM pin and on the bus. The type is for a servo on the PWM pin; for a servo on the bus keep a wide band type (1520 µs)."
     },
     "setupWizardServoLabel": {
         "message": "Servo $1 · $2"
@@ -1471,6 +1543,15 @@
     },
     "setupWizardConnectReboot": {
         "message": "Keep the servos unplugged for now. Press Save & reboot: the settings from the earlier steps, the servo frame rate among them, take effect, and the wizard opens on this step again."
+    },
+    "setupWizardConnectServoPwm": {
+        "message": "PWM output {{1}}"
+    },
+    "setupWizardConnectServoBus": {
+        "message": "bus channel {{1}}"
+    },
+    "setupWizardConnectServoBoth": {
+        "message": "PWM output {{1}} or bus channel {{1}}"
     },
     "setupWizardConnectServosTitle": {
         "message": "Plug the servos in"

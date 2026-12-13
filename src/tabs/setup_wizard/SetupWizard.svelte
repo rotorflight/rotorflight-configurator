@@ -20,8 +20,9 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { bit_check, reinitialiseConnection } from "@/js/serial_backend";
-  import { unifiedServos } from "@/js/servoLayout.js";
+  import { servoList, unifiedServos } from "@/js/servoLayout.js";
 
+  import StepBusOutput from "./StepBusOutput.svelte";
   import StepConnect from "./StepConnect.svelte";
   import StepDirection from "./StepDirection.svelte";
   import StepEscTelemetry from "./StepEscTelemetry.svelte";
@@ -56,6 +57,10 @@
     // Before anything that uses the sticks. Reboots by itself, as the
     // signal check needs the new port and protocol.
     { key: "receiver", component: StepReceiver },
+    // Optional: a bus output (F.Bus or SBUS) for servos past the board's
+    // pins. Before the servo steps, which list its servos; applied by the
+    // gate's reboot.
+    { key: "busOutput", component: StepBusOutput },
     // Assigned while the radio is in hand; armed only in the Finish step.
     { key: "modes", component: StepModes },
     // Profiles, rates and master gain on switches; fits 8 channels.
@@ -146,20 +151,31 @@
       ),
   );
   // From API 12.11 the servo list is plain (servo N is PWM output N and bus
-  // channel N), so every servo the FC reports counts.
+  // channel N), so every servo the FC reports counts, bus servos included.
+  let unified = $derived(unifiedServos(FC.CONFIG.apiVersion));
   let servoCount = $derived(
-    Math.min(
-      unifiedServos(FC.CONFIG.apiVersion)
-        ? FC.SERVO_CONFIG.length
-        : busActive
-          ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
-          : (FC.CONFIG.servoCount ?? 0),
-      PWM_SERVO_SLOTS,
-      FC.SERVO_CONFIG.length,
-    ),
+    unified
+      ? FC.SERVO_CONFIG.length
+      : Math.min(
+          busActive
+            ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
+            : (FC.CONFIG.servoCount ?? 0),
+          PWM_SERVO_SLOTS,
+          FC.SERVO_CONFIG.length,
+        ),
   );
 
-  let servos = $derived(wizardServos(FC.MIXER_CONFIG, servoCount));
+  // Each wizard servo with the outputs it is sent on (API 12.11): `pwm`
+  // and `bus`. Older firmware leaves them out: every servo is a PWM servo.
+  let outputs = $derived(
+    unified ? new Map(servoList(FC).map((e) => [e.index, e])) : null,
+  );
+  let servos = $derived(
+    wizardServos(FC.MIXER_CONFIG, servoCount).map((s) => {
+      const entry = outputs?.get(s.servo);
+      return entry ? { ...s, pwm: entry.pwm, bus: entry.bus } : s;
+    }),
+  );
   let missing = $derived(missingServos(FC.MIXER_CONFIG, servoCount));
   let motorised = $derived(
     FC.MIXER_CONFIG.tail_rotor_mode !== Mixer.TAIL_MODE_VARIABLE,
@@ -178,6 +194,7 @@
       // nothing to send for these: putting them back is enough.
       BOARD_ALIGNMENT_CONFIG: FC.BOARD_ALIGNMENT_CONFIG,
       SERIAL_CONFIG: FC.SERIAL_CONFIG,
+      FBUS_MASTER_CONFIG: FC.FBUS_MASTER_CONFIG,
       RX_CONFIG: FC.RX_CONFIG,
       RC_MAP: FC.RC_MAP,
       MOTOR_CONFIG: FC.MOTOR_CONFIG,
@@ -215,6 +232,10 @@
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO);
+    // F.Bus port wiring, for the bus output step (API 12.11)
+    if (unified) {
+      await MSP.promise(MSPCodes.MSP2_GET_FBUS_MASTER_CONFIG);
+    }
 
     takeSnapshot();
     // Start from no overrides at all: one left on (by the Servos or Mixer
@@ -431,6 +452,7 @@
       mspHelper.crunch(MSPCodes.MSP_SET_BOARD_ALIGNMENT_CONFIG),
     );
     FC.SERIAL_CONFIG = snapshot.SERIAL_CONFIG;
+    FC.FBUS_MASTER_CONFIG = snapshot.FBUS_MASTER_CONFIG;
     FC.RX_CONFIG = snapshot.RX_CONFIG;
     FC.RC_MAP = snapshot.RC_MAP;
     FC.MOTOR_CONFIG = snapshot.MOTOR_CONFIG;
@@ -642,7 +664,7 @@
           </button>
         </div>
       {/if}
-      {#if busActive}
+      {#if busActive && !unified}
         <div class="banner">{$i18n.t("setupWizardBusServos")}</div>
       {/if}
 
