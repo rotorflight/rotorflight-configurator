@@ -1,3 +1,14 @@
+<script module>
+  // What waits for a reboot outlives the tab: leaving the wizard (another
+  // tab, a save on the way out) does not reboot. Kept per connection: every
+  // connect, also the one after a reboot, gives FC a new CONFIG.
+  const kept = {
+    config: null,
+    rebootPending: false,
+    busConnectionChanged: false,
+  };
+</script>
+
 <script>
   import semver from "semver";
   import { onDestroy, onMount, setContext } from "svelte";
@@ -105,12 +116,18 @@
   let saving = $state(false);
   let armed = $state(false);
   // Set by the steps before the gate whose settings only apply after a
-  // reboot; the gate does it once for all of them. Any reboot reloads the
-  // tab, which clears it.
-  let rebootPending = $state(false);
+  // reboot; the gate does it once for all of them. Cleared by the reboot
+  // (a new connection) or by the gate.
+  const keep = kept.config === FC.CONFIG ? kept : null;
+  let rebootPending = $state(keep?.rebootPending ?? false);
   // The bus output's port or pins were changed and the FC has not rebooted
   // onto them yet. Kept here so it outlives the bus step's component.
-  let busConnectionChanged = $state(false);
+  let busConnectionChanged = $state(keep?.busConnectionChanged ?? false);
+  $effect(() => {
+    kept.config = FC.CONFIG;
+    kept.rebootPending = rebootPending;
+    kept.busConnectionChanged = busConnectionChanged;
+  });
   let commitFn = null;
   let leaveFn = null;
   // A step can hold Next back. Each guard returns the i18n key of what is

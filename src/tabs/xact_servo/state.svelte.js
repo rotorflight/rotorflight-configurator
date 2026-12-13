@@ -348,15 +348,18 @@ class State {
 
     try {
       if (firmwareVerifiesSaves()) {
-        let params = null;
+        let params;
         try {
           params = await this.waitForVerify(this.selectedPhysicalId);
         } catch (err) {
           // No answer in time: reported as a failed save, Save stays offered
           console.warn("XACT servo save check failed", err);
           this.fail("xactServoSaveTimeout");
+          // The FC stopped answering: no list refresh, which could wait for
+          // good (finally still ends the save)
+          return;
         }
-        if (params) this.reportVerify(params, wanted);
+        this.reportVerify(params, wanted);
       } else {
         // Older firmware does not read the servo back: show its cache
         this.values = State.settingsOf(

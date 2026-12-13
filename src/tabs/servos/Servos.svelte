@@ -223,10 +223,11 @@
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
-    await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
+    // before the next await, so an edit can't get into the baseline
     for (let i = initialConfig.length; i < FC.SERVO_CONFIG.length; i++) {
       initialConfig.push($state.snapshot(FC.SERVO_CONFIG[i]));
     }
+    await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
   }
 
   // Servos whose Min/Max the firmware has cut because center + travel would

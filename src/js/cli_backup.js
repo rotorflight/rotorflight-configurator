@@ -224,6 +224,19 @@ async function targetServoLayout(cliEngine) {
  * printed with its default as a `#resource` comment, an unchanged one as it
  * is. Returned as `resource` lines, or null if the FC did not answer.
  */
+// Whether a replay of `text` starts from the target's defaults.
+function resetsToDefaults(text) {
+  return /^\s*defaults\s+nosave\b/im.test(text);
+}
+
+// The target's `resource SERVO` pins as it runs now, from `resource`, or
+// null if the FC did not answer.
+async function targetLiveServoPins(cliEngine) {
+  const lines = await cliCommandLines(cliEngine, "resource");
+  if (!lines) return null;
+  return lines.filter((line) => /^\s*resource\s+servo\s/i.test(line)).join("\n");
+}
+
 async function targetDefaultServoPins(cliEngine) {
   const lines = await cliCommandLines(cliEngine, "dump hardware defaults");
   if (!lines) return null;
@@ -247,9 +260,10 @@ async function targetDefaultServoPins(cliEngine) {
  *
  * The target is told by asking it for `bus_servo_source_type`, which only
  * firmware with two servo lists has; without a clear answer the backup is
- * left as it is (with a note). Its PWM servo pins are its default ones (the
- * replay starts with `defaults nosave`) with the backup's own SERVO pins
- * over them, as the replay will set them.
+ * left as it is (with a note). Its PWM servo pins are its default ones when
+ * the replay starts with `defaults nosave` (a full backup), otherwise the
+ * ones it runs now, with the backup's own SERVO pins over them, as the
+ * replay will set them.
  *
  * @returns {Promise<{text: string, notes: Array<{key: string, args?: object}>}>}
  */
@@ -262,13 +276,20 @@ export async function adaptBackupForTarget(cliEngine, text) {
   if (layout === "old") {
     return { text, notes: [] };
   }
-  const defaultPins = layout === "new" ? await targetDefaultServoPins(cliEngine) : null;
-  if (defaultPins === null) {
+  // A full backup is replayed over the target's defaults; a snippet without
+  // `defaults nosave` over what the target runs now.
+  let targetPins = null;
+  if (layout === "new") {
+    targetPins = resetsToDefaults(text)
+      ? await targetDefaultServoPins(cliEngine)
+      : await targetLiveServoPins(cliEngine);
+  }
+  if (targetPins === null) {
     // No clear answer: restore the backup as it is rather than guess.
     return { text, notes: [{ key: "servoMigrationSkipped" }] };
   }
 
-  const pwmServoCount = servoPinCount(`${defaultPins}\n${text}`) ?? 0;
+  const pwmServoCount = servoPinCount(`${targetPins}\n${text}`) ?? 0;
   const migrated = migrateServoBackup(text, { pwmServoCount });
   if (!migrated.changed) {
     return { text, notes: [] };
