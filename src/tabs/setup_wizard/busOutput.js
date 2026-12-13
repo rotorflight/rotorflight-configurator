@@ -33,9 +33,11 @@ function plainSetMask(port, mask) {
   port.functionMask = mask;
 }
 
-// The port a bus output is on, or null.
-export function busPort(ports) {
-  return ports.find((port) => maskOf(port) & BUS_FUNCTIONS) ?? null;
+// The port the protocol's bus output is on (any bus output without one), or
+// null.
+export function busPort(ports, protocol = null) {
+  const mask = protocol ? (BUS_PROTOCOLS[protocol]?.mask ?? 0) : BUS_FUNCTIONS;
+  return ports.find((port) => maskOf(port) & mask) ?? null;
 }
 
 // "fbus", "sbus" or null. F.Bus wins if a port list somehow has both.

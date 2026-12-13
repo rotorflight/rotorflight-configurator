@@ -111,17 +111,26 @@
   let outputNote = $derived.by(() => {
     if (!unified) return "";
     const pwm = FC.MIXER_CONFIG.pwm_servo_count ?? 0;
-    const bus = FC.MIXER_CONFIG.bus_servo_count ?? 0;
-    const busName =
-      hasSbusPort && hasFbusPort
-        ? $i18n.t("servoOutputBusBoth")
-        : hasSbusPort
-          ? "SBUS"
-          : "FBUS";
     const parts = [];
     if (pwm > 0) parts.push($i18n.t("servoOutputPwmNote", { 1: pwm }));
-    if (bus > 0)
-      parts.push($i18n.t("servoOutputBusNote", { 1: bus, 2: busName }));
+    // Each bus with its own count: SBUS sends at most 16 channels.
+    const buses = [];
+    if (hasFbusPort) {
+      buses.push([
+        "F.Bus",
+        busOutServoCount(FC.MIXER_CONFIG.fbus_master_channels ?? 0),
+      ]);
+    }
+    if (hasSbusPort) {
+      buses.push([
+        "SBUS",
+        busOutServoCount(Math.min(FC.MIXER_CONFIG.sbus_out_channels ?? 0, 16)),
+      ]);
+    }
+    for (const [name, count] of buses) {
+      if (count > 0)
+        parts.push($i18n.t("servoOutputBusNote", { 1: count, 2: name }));
+    }
     return parts.join(" ");
   });
 
@@ -261,8 +270,8 @@
   // Unusual-value warnings, computed across PWM servos only -- these
   // thresholds are calibrated for analog PWM pulse-width ranges (mirrors
   // process_warnings() in the legacy tab) and don't mean anything for bus/
-  // digital servos, which use a completely different scale (rneg/rpos
-  // default to 1000, well outside any of these PWM-oriented bounds). The
+  // digital servos, whose travel is set over their own span (see the Servo
+  // Travel helper) and not checked against these PWM-oriented bounds. The
   // 2-/3-servo consistency check is a heli swashplate assumption (fixed-
   // pitch/collective-pitch) that doesn't generalize to a bus servo bank
   // either, so it stays PWM-only too.

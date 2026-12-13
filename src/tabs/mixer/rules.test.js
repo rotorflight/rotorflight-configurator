@@ -119,6 +119,24 @@ describe("passthrough on the Servos tab", () => {
     expect(rules[0].src).toBe(1);
   });
 
+  it("sees rules past an unused slot", () => {
+    const rules = padded([
+      { oper: OP_SET, src: 1, dst: 5, offset: 0, weight: 500 },
+      nullRule(),
+      { oper: OP_SET, src: 1, dst: 6, offset: 0, weight: 500 },
+      { oper: OP_SET, src: 16, dst: 7, offset: 0, weight: 1000 },
+    ]);
+    expect(passthroughChannel(rules, 6)).toBe(-1);
+    expect(passthroughChannel(rules, 7)).toBe(6);
+    expect(passthroughOutputs(rules, new Set(), layout)).not.toContain(6);
+    expect(setPassthrough(rules, 6, 7, nullRule)).toBe(false);
+    expect(setPassthrough(rules, 7, 8, nullRule)).toBe(true);
+    expect(rules[3].src).toBe(rcChannelInput(8));
+    expect(setPassthrough(rules, 7, 0, nullRule)).toBe(true);
+    expect(passthroughChannel(rules, 7)).toBe(0);
+    expect(rules).toHaveLength(8);
+  });
+
   it("needs a free rule", () => {
     const rules = Array.from({ length: 2 }, (_, i) => ({
       oper: OP_SET,

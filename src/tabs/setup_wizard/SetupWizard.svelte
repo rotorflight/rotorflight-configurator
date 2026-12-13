@@ -108,6 +108,9 @@
   // reboot; the gate does it once for all of them. Any reboot reloads the
   // tab, which clears it.
   let rebootPending = $state(false);
+  // The bus output's port or pins were changed and the FC has not rebooted
+  // onto them yet. Kept here so it outlives the bus step's component.
+  let busConnectionChanged = $state(false);
   let commitFn = null;
   let leaveFn = null;
   // A step can hold Next back. Each guard returns the i18n key of what is
@@ -151,11 +154,18 @@
       ),
   );
   // From API 12.11 the servo list is plain (servo N is PWM output N and bus
-  // channel N), so every servo the FC reports counts, bus servos included.
+  // channel N): a servo counts if it has a PWM pin or a bus channel, bus-only
+  // servos included, and only as far as the FC reports settings for it.
   let unified = $derived(unifiedServos(FC.CONFIG.apiVersion));
   let servoCount = $derived(
     unified
-      ? FC.SERVO_CONFIG.length
+      ? Math.min(
+          FC.SERVO_CONFIG.length,
+          Math.max(
+            FC.MIXER_CONFIG.pwm_servo_count ?? 0,
+            FC.MIXER_CONFIG.bus_servo_count ?? 0,
+          ),
+        )
       : Math.min(
           busActive
             ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
@@ -421,6 +431,7 @@
     }
     storeStep(stepIndex);
     rebootPending = false;
+    busConnectionChanged = false;
     // A virtual FC doesn't reboot or reconnect, so nothing would use it.
     if (!CONFIGURATOR.virtualMode) GUI.tabAfterReboot = "setup_wizard";
     MSP.send_message(MSPCodes.MSP_SET_REBOOT);
@@ -451,8 +462,22 @@
       MSPCodes.MSP_SET_BOARD_ALIGNMENT_CONFIG,
       mspHelper.crunch(MSPCodes.MSP_SET_BOARD_ALIGNMENT_CONFIG),
     );
+    // The bus step sends its port and pins before a step change, so they
+    // go back to the FC as well.
     FC.SERIAL_CONFIG = snapshot.SERIAL_CONFIG;
+    await MSP.promise(
+      MSPCodes.MSP_SET_SERIAL_CONFIG,
+      mspHelper.crunch(MSPCodes.MSP_SET_SERIAL_CONFIG),
+    );
     FC.FBUS_MASTER_CONFIG = snapshot.FBUS_MASTER_CONFIG;
+    if (FC.FBUS_MASTER_CONFIG?.pinSwap != null) {
+      await MSP.promise(
+        MSPCodes.MSP2_SET_FBUS_MASTER_CONFIG,
+        mspHelper.crunch(MSPCodes.MSP2_SET_FBUS_MASTER_CONFIG),
+      );
+    }
+    // busConnectionChanged stays: a saved change may still wait for its
+    // reboot, so the step keeps not trusting the running wiring.
     FC.RX_CONFIG = snapshot.RX_CONFIG;
     FC.RC_MAP = snapshot.RC_MAP;
     FC.MOTOR_CONFIG = snapshot.MOTOR_CONFIG;
@@ -493,6 +518,12 @@
     },
     get rebootPending() {
       return rebootPending;
+    },
+    get busConnectionChanged() {
+      return busConnectionChanged;
+    },
+    markBusConnectionChanged() {
+      busConnectionChanged = true;
     },
     save,
     saveAndReboot,

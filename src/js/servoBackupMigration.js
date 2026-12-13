@@ -8,8 +8,10 @@
 // stops at 8. Mixer rules keep their meaning: bus channel N followed mixer
 // output N before as well.
 //
-// The backup's banner only names the firmware version, and 4.7.0 builds
-// exist with both layouts, so the layout is told from the content.
+// The backup's banner names the firmware and MSP API versions. API 12.11 or
+// later means one list, 12.9 or earlier two. API 12.10 does not settle it:
+// builds with one list report 12.10 until the API is raised for the
+// release, so for 12.10 the layout is told from the content.
 
 // The servo settings a bus servo had by default before (pg/servos.c with
 // DEFAULT_BUS_SERVO_*): mid, min, max, rneg, rpos, speed, flags. The rate is
@@ -42,6 +44,7 @@ const RESOURCE_SERVO_LINE = /^resource\s+servo\s+(\d+)\s+(\S+)\s*$/i;
 const BUS_SOURCE_LINE = /^set\s+bus_servo_source_type\s*=\s*([\d,\s]+)$/i;
 const MIXER_RULE_LINE = /^mixer\s+rule\s+(\d+)\s+(\S+)\s+(\S+)\s+(\S+)/i;
 const NEW_LAYOUT_SETTING = /^set\s+(sbus_out_channels|fbus_master_channels)\b/im;
+const API_BANNER = /^#\s*Rotorflight\s*\/.*MSP API:\s*(\d+)\.(\d+)/m;
 const VERSION_BANNER = /^#\s*Rotorflight\s*\/.*?\s(\d+)\.(\d+)\.(\d+)/m;
 
 /**
@@ -51,6 +54,12 @@ const VERSION_BANNER = /^#\s*Rotorflight\s*\/.*?\s(\d+)\.(\d+)\.(\d+)/m;
  */
 export function backupServoLayout(text) {
   if (!text) return "unknown";
+  const api = text.match(API_BANNER);
+  if (api) {
+    const apiVersion = Number(api[1]) * 100 + Number(api[2]);
+    if (apiVersion >= 1211) return "new";
+    if (apiVersion < 1210) return "old";
+  }
   if (NEW_LAYOUT_SETTING.test(text)) return "new";
 
   const lines = text.split(/\r?\n/).map((line) => line.trim());

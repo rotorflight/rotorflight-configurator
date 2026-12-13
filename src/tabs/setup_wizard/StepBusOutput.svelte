@@ -36,7 +36,9 @@
   let unified = $derived(unifiedServos(FC.CONFIG.apiVersion));
 
   // The port or its wiring changed: applies after the gate's reboot.
-  let connChanged = $state(false);
+  // Held by the wizard: coming back to the step before the reboot must not
+  // poll or show the badge for the old wiring.
+  let connChanged = $derived(wiz.busConnectionChanged);
   let channelsChanged = $state(false);
   let pollTimer;
   let stopped = false;
@@ -77,7 +79,7 @@
   });
 
   function changeConnection() {
-    connChanged = true;
+    wiz.markBusConnectionChanged();
     wiz.requestReboot();
     wiz.markChanged();
   }
@@ -107,7 +109,7 @@
   );
   let portNames = $derived(PORT_NAMES_RF2[FC.CONFIG.boardDesign]);
   let protocol = $derived(busProtocol(ports));
-  let busPort = $derived(findBusPort(ports));
+  let busPort = $derived(findBusPort(ports, protocol));
 
   // A protocol picked before any port is free to take it.
   let wanted = $state(null);

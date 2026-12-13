@@ -468,7 +468,7 @@ export function passthroughRule(channel, dst) {
  * mixing does not drive, and that no rule drives yet.
  */
 export function passthroughOutputs(rules, builtinOutputs, layout) {
-  const visible = rules.slice(0, visibleRuleCount(rules));
+  const visible = populatedRules(rules);
   return allOutputs().filter(
     (index) =>
       index !== 0 &&
@@ -477,6 +477,12 @@ export function passthroughOutputs(rules, builtinOutputs, layout) {
       !builtinOutputs.has(index) &&
       !visible.some((rule) => rule.dst === index),
   );
+}
+
+// Every rule in use, also past an unused slot (rules the CLI or an older
+// configurator left with gaps): what drives an output is told from all.
+function populatedRules(rules) {
+  return rules.filter((rule) => !Mixer.isNullRule(rule));
 }
 
 function isPassthroughShape(rule) {
@@ -495,8 +501,7 @@ function isPassthroughShape(rule) {
  * are edited on the Mixer tab).
  */
 export function passthroughChannel(rules, dst) {
-  const visible = rules.slice(0, visibleRuleCount(rules));
-  const own = visible.filter((rule) => rule.dst === dst);
+  const own = populatedRules(rules).filter((rule) => rule.dst === dst);
   if (own.length === 0) return 0;
   if (own.length === 1 && isPassthroughShape(own[0])) {
     return own[0].src - RC_CHANNEL_INPUT_FIRST + 1;
@@ -519,19 +524,19 @@ export function setPassthrough(rules, dst, channel, nullRule) {
   const current = passthroughChannel(rules, dst);
   if (current < 0 || current === channel) return false;
 
-  const count = visibleRuleCount(rules);
+  const owned = (rule) => !Mixer.isNullRule(rule) && rule.dst === dst;
   if (channel === 0) {
-    const index = rules.findIndex((rule, i) => i < count && rule.dst === dst);
-    rules.splice(index, 1);
+    rules.splice(rules.findIndex(owned), 1);
     rules.push(nullRule());
     return true;
   }
 
   if (current > 0) {
-    const index = rules.findIndex((rule, i) => i < count && rule.dst === dst);
-    rules[index].src = rcChannelInput(channel);
+    rules[rules.findIndex(owned)].src = rcChannelInput(channel);
     return true;
   }
+
+  const count = visibleRuleCount(rules);
 
   if (count >= rules.length) return false;
   Object.assign(rules[count], passthroughRule(channel, dst));

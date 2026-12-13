@@ -64,6 +64,19 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Rejects when `promise` has not settled by `deadline` (MSP.promise() has
+// no timeout of its own).
+function beforeDeadline(promise, deadline) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("no answer before the deadline")),
+      Math.max(0, deadline - Date.now()),
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 // The firmware answers with an MSP error (e.g. MSP_SET_XACT_SCAN / MSP_SET_XACT_PARAMS while
 // armed). MSP.promise() still resolves in that case, so check the reply explicitly.
 async function request(code, data) {
@@ -286,7 +299,7 @@ class State {
   // Poll the servo until the firmware has read it back after the save
   async waitForVerify(physicalId) {
     const deadline = Date.now() + SAVE_VERIFY_TIMEOUT_MS;
-    let params = await this.fetchParams(physicalId);
+    let params = await beforeDeadline(this.fetchParams(physicalId), deadline);
     while (
       (params.saveState === SaveState.WRITING ||
         params.saveState === SaveState.VERIFYING) &&
@@ -294,7 +307,7 @@ class State {
     ) {
       this.saveProgress = params.saveState;
       await delay(SAVE_POLL_INTERVAL_MS);
-      params = await this.fetchParams(physicalId);
+      params = await beforeDeadline(this.fetchParams(physicalId), deadline);
     }
     return params;
   }
@@ -335,8 +348,15 @@ class State {
 
     try {
       if (firmwareVerifiesSaves()) {
-        const params = await this.waitForVerify(this.selectedPhysicalId);
-        this.reportVerify(params, wanted);
+        let params = null;
+        try {
+          params = await this.waitForVerify(this.selectedPhysicalId);
+        } catch (err) {
+          // No answer in time: reported as a failed save, Save stays offered
+          console.warn("XACT servo save check failed", err);
+          this.fail("xactServoSaveTimeout");
+        }
+        if (params) this.reportVerify(params, wanted);
       } else {
         // Older firmware does not read the servo back: show its cache
         this.values = State.settingsOf(

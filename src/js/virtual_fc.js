@@ -834,6 +834,11 @@ export function handleVirtualMessage(code, data) {
         if (index < MAX_SERVOS_UNIFIED && bytes.length === 17) {
           Object.assign(virtualServoParams[index], parseServoConfig(bytes));
           clampServoConfigUnified(virtualServoParams[index]);
+          // The tab may hold its own copy of the entry: hand it the
+          // normalized one, as the next poll would.
+          if (index < FC.SERVO_CONFIG.length) {
+            FC.SERVO_CONFIG[index] = virtualServoParams[index];
+          }
         }
         updateServoOutput(index);
         break;

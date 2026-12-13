@@ -33,6 +33,14 @@ describe("bus output ports", () => {
     expect(busProtocol(ports(0, SERIAL_RX))).toBeNull();
   });
 
+  it("finds the port of the protocol when both are set up", () => {
+    const list = ports(SBUS_OUT_FUNCTION, SERIAL_RX, FBUS_OUT_FUNCTION);
+    expect(busProtocol(list)).toBe("fbus");
+    expect(busPort(list, "fbus")).toBe(list[2]);
+    expect(busPort(list, "sbus")).toBe(list[0]);
+    expect(busPort(list)).toBe(list[0]);
+  });
+
   it("moves the bus output to one free port", () => {
     const list = ports(SBUS_OUT_FUNCTION, SERIAL_RX, 0);
     expect(setBusOutput(list, list[2], "fbus")).toBe(true);

@@ -40,6 +40,15 @@ describe("telling the servo layout of a backup", () => {
     ).toBe("new");
   });
 
+  it("goes by the MSP API version in the banner where it settles it", () => {
+    const newBanner = DEV_BANNER.replace("MSP API: 12.10", "MSP API: 12.11");
+    expect(backupServoLayout(`${newBanner}\nset gyro_lpf1_type = PT1`)).toBe("new");
+    expect(backupServoLayout(`${newBanner}\nresource SERVO 12 NONE`)).toBe("new");
+    const banner129 = DEV_BANNER.replace("MSP API: 12.10", "MSP API: 12.9");
+    expect(backupServoLayout(`${banner129}\nset gyro_lpf1_type = PT1`)).toBe("old");
+    expect(backupServoLayout(`${DEV_BANNER}\nset gyro_lpf1_type = PT1`)).toBe("unknown");
+  });
+
   it("does not guess when nothing tells", () => {
     expect(backupServoLayout(`${DEV_BANNER}\nservo 3 1500 -700 700 500 500 333 0 0`)).toBe("unknown");
     expect(backupServoLayout("")).toBe("unknown");

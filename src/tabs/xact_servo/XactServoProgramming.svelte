@@ -322,6 +322,7 @@
               bind:value={setupServo}
               options={setupOptions}
               onchange={onSetupServo}
+              disabled={saving}
             />
           </Field>
           <Field id="physicalId" label="xactServoPhysicalId">
