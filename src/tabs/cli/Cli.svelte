@@ -8,6 +8,7 @@
   import {
     BACKUP_STOPPED,
     BACKUP_TYPES,
+    adaptBackupForTarget,
     replayBackup,
     runBackupCommand,
     saveBackupToFile,
@@ -123,12 +124,18 @@
     }
   }
 
-  function onExecuteSnippet() {
+  async function onExecuteSnippet() {
+    previewDialogEl.close();
+    // A backup made with two servo lists is adapted to firmware with one
+    // first (see adaptBackupForTarget()), and what changed is logged.
+    const { text, notes } = await adaptBackupForTarget(engine, previewText);
+    for (const note of notes) {
+      GUI.log($i18n.t(note.key, note.args));
+    }
     // A full backup ends with `save`, which the CLI can refuse the first
     // time (see replayBackup()), so it is resent until the FC reboots. Other
     // snippets are sent as they are.
-    replayBackup(engine, previewText);
-    previewDialogEl.close();
+    replayBackup(engine, text);
   }
 
   // Runs `diff all` or `dump all` and saves the output to a file.

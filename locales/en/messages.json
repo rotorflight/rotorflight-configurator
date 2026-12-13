@@ -11345,6 +11345,21 @@
     "servoPassthroughNoRule": {
         "message": "No free mixer rule left"
     },
+    "servoMigrationApplied": {
+        "message": "Restore: the backup was made with PWM servos 1-8 and bus servos 9-26. It was adapted to this firmware, where servo N is PWM output N and bus channel N ({{1}} PWM servo outputs)."
+    },
+    "servoMigrationBusOnPwm": {
+        "message": "Restore: bus channel {{1}} (servo {{2}} in the backup) shares servo {{1}} with a PWM output now. The PWM servo's settings were kept; check that servo."
+    },
+    "servoMigrationPassthrough": {
+        "message": "Restore: bus channel {{1}} passed the receiver through. A mixer rule now passes RC channel {{2}} to servo {{1}}."
+    },
+    "servoMigrationRuleKept": {
+        "message": "Restore: bus channel {{1}} passed the receiver through, but a mixer rule drives servo {{1}}. The rule was kept and no passthrough was added; check that servo."
+    },
+    "servoMigrationNoRuleSlot": {
+        "message": "Restore: no mixer rule was free to pass the receiver through to servo {{1}}."
+    },
     "servoBusOutputs": {
         "message": "Bus Servo Outputs"
     },

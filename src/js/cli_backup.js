@@ -10,6 +10,11 @@ import { CONFIGURATOR } from "@/js/configurator.svelte.js";
 import { writeTextFile } from "@/js/filesystem.js";
 import { generateFilename } from "@/js/main.js";
 import { serial } from "@/js/serial.js";
+import {
+  backupServoLayout,
+  migrateServoBackup,
+  servoPinCount,
+} from "@/js/servoBackupMigration.js";
 
 export const BACKUP_TYPES = {
   DIFF: "diff",
@@ -173,6 +178,48 @@ async function runCliCommand(cliEngine, command, waitOptions) {
   return cliEngine.outputHistory;
 }
 
+// Sends one command and returns just what the FC printed for it.
+async function cliCommandOutput(cliEngine, command) {
+  const before = cliEngine.outputHistory.length;
+  await runCliCommand(cliEngine, command);
+  return cliEngine.outputHistory.slice(before);
+}
+
+/**
+ * Adapts a backup to the servo layout of the FC it is restored on, on an
+ * already-connected, already-in-CLI-mode `cliEngine`. A backup made with two
+ * servo lists (before API 12.11) is rewritten for firmware with one (see
+ * servoBackupMigration.js); anything else is returned as it is.
+ *
+ * The target is told by asking it for `bus_servo_source_type`, which only
+ * firmware with two servo lists has. Its PWM servo pins come from its
+ * `resource` listing, with the backup's own SERVO pins over it, as the
+ * replay will set them.
+ *
+ * @returns {Promise<{text: string, notes: Array<{key: string, args?: object}>}>}
+ */
+export async function adaptBackupForTarget(cliEngine, text) {
+  if (backupServoLayout(text) !== "old") {
+    return { text, notes: [] };
+  }
+
+  const source = await cliCommandOutput(cliEngine, "get bus_servo_source_type");
+  if (/bus_servo_source_type\s*=/.test(source)) {
+    return { text, notes: [] };
+  }
+
+  const resources = await cliCommandOutput(cliEngine, "resource");
+  const pwmServoCount = servoPinCount(`${resources}\n${text}`) ?? 0;
+  const migrated = migrateServoBackup(text, { pwmServoCount });
+  return {
+    text: migrated.text,
+    notes: [
+      { key: "servoMigrationApplied", args: { 1: pwmServoCount } },
+      ...migrated.notes,
+    ],
+  };
+}
+
 // True if `text`'s last command is a bare `save` -- i.e. it looks like a full
 // `dump all`/`diff all` backup capture rather than some other snippet (a
 // handful of `set`s, say) that was never meant to save/reboot anything.
@@ -307,8 +354,10 @@ async function captureOverSerial(port, baud, command, onStatus) {
  * resending. Resolves true only once a reboot was actually observed; false
  * if the replay couldn't be sent at all, or the FC never rebooted after it.
  * `onStatus`, if given, is called with "connecting" then "running".
+ * `onNotes`, if given, gets what adapting the backup to the target's servo
+ * layout changed (see adaptBackupForTarget()).
  */
-export async function restoreOverSerial(port, baud, backupText, onStatus) {
+export async function restoreOverSerial(port, baud, backupText, onStatus, onNotes) {
   let valid = false;
   let cliEngine;
   let onReceive;
@@ -351,7 +400,9 @@ export async function restoreOverSerial(port, baud, backupText, onStatus) {
   if (!valid) return false;
 
   onStatus?.("running");
-  const rebooted = await replayBackup(cliEngine, backupText);
+  const adapted = await adaptBackupForTarget(cliEngine, backupText);
+  if (adapted.notes.length > 0) onNotes?.(adapted.notes);
+  const rebooted = await replayBackup(cliEngine, adapted.text);
 
   if (!rebooted) {
     console.log(
