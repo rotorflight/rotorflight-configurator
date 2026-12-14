@@ -4763,6 +4763,9 @@
     "auxiliaryAutoChannelSelect": {
         "message": "AUTO"
     },
+    "auxiliaryChannelNotSet": {
+        "message": "Nothing was saved. These are still set to AUTO and have no channel: {{names}}. Move the switch to detect its channel, or pick one from the list."
+    },
     "auxiliaryModeLogicOR": {
         "message": "OR"
     },
