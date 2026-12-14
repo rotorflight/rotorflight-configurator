@@ -54,6 +54,17 @@
     },
     {
       "type": "pr",
+      "name": "559",
+      "path": "./pr/559/",
+      "branch": "feat/sbus2-esc-telemetry",
+      "date": "2026-12-14T11:42:48Z",
+      "number": 559,
+      "title": "Add Futaba S.BUS2 to the ESC telemetry protocols",
+      "url": "https://github.com/rotorflight/rotorflight-configurator/pull/559",
+      "draft": false
+    },
+    {
+      "type": "pr",
       "name": "556",
       "path": "./pr/556/",
       "branch": "presets-ux",
