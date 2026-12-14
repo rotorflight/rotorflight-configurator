@@ -4,6 +4,7 @@
   import RangeSlider from "@/components/RangeSlider.svelte";
   import Select from "@/components/Select.svelte";
 
+  import { AUTO_CHANNEL } from "@/js/aux_channel.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
 
@@ -35,7 +36,7 @@
   }
 
   let markerPercent = $derived(
-    item.channel === -1
+    item.channel === AUTO_CHANNEL
       ? null
       : ((clampChannel(FC.RC.channels[PRIMARY_CHANNEL_COUNT + item.channel]) -
           CHANNEL_MIN) /

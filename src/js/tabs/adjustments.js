@@ -31,7 +31,10 @@ const tab = {
 
   save(callback) {
     if (this.svelteComponent?.onSave) {
-      this.svelteComponent.onSave().finally(callback);
+      // Not saved (a channel is still on AUTO): stay on the tab.
+      this.svelteComponent.onSave().then((saved) => {
+        if (saved) callback?.();
+      });
     } else {
       callback?.();
     }
