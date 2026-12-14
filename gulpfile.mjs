@@ -46,6 +46,18 @@ const NWJS_ARCH = {
 };
 const NWJS_VERSION_MANIFEST = "https://nwjs.io/versions.json";
 
+// Inno Setup architecture identifiers per build arch
+const INNO_ARCH_ALLOWED = {
+  x86: "x86 x64",
+  x86_64: "x64",
+  arm64: "arm64",
+};
+const INNO_ARCH_64BIT_MODE = {
+  x86: "",
+  x86_64: "x64",
+  arm64: "arm64",
+};
+
 const context = {};
 parseArgs();
 
@@ -435,8 +447,8 @@ function build_redist_exe() {
     // Extra parameters to replace inside the iss file
     `/Dversion=${pkg.version}`,
     `/DarchName=${arch}`,
-    `/DarchAllowed=${arch === "x86" ? "x86 x64" : "x64"}`,
-    `/DarchInstallIn64bit=${arch === "x86" ? "" : "x64"}`,
+    `/DarchAllowed=${INNO_ARCH_ALLOWED[arch]}`,
+    `/DarchInstallIn64bit=${INNO_ARCH_64BIT_MODE[arch]}`,
     `/DsourceFolder=${context.appdir}`,
     `/DtargetFolder=${REDIST_DIR}`,
 
