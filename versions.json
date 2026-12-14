@@ -57,7 +57,7 @@
       "name": "559",
       "path": "./pr/559/",
       "branch": "feat/sbus2-esc-telemetry",
-      "date": "2026-12-14T11:42:48Z",
+      "date": "2026-12-14T12:32:43Z",
       "number": 559,
       "title": "Add Futaba S.BUS2 to the ESC telemetry protocols",
       "url": "https://github.com/rotorflight/rotorflight-configurator/pull/559",
