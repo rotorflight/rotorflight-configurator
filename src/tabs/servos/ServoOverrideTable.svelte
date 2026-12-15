@@ -43,15 +43,20 @@
     }
 
     const raw = FC.SERVO_OVERRIDE[servo.mspIndex];
-    return servo.isBusServo
-      ? Math.round((raw * 90) / 500)
+    return servo.signal === "legacy-bus"
+      ? Math.round((raw * 90) / 1000)
       : Math.round((raw * 50) / 1000);
   }
 
   function setAngle(servo, angle) {
-    const raw = servo.isBusServo
-      ? Math.round((angle * 500) / 90)
-      : Math.round((angle * 1000) / 50);
+    // One angle for every servo from API 12.11: an override of 1000 is the
+    // mixer's 1.0, 50 degrees of arm. Before, a bus servo took 90 degrees as
+    // 1000 (the firmware's bus scale is 500 since firmware #515, and the
+    // override is read as override / 1000).
+    const raw =
+      servo.signal === "legacy-bus"
+        ? Math.round((angle * 1000) / 90)
+        : Math.round((angle * 1000) / 50);
     FC.SERVO_OVERRIDE[servo.mspIndex] = raw;
     mspHelper.sendServoOverride(servo.mspIndex);
   }

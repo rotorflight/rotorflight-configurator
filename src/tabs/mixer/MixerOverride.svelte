@@ -15,13 +15,7 @@
   import { MSP } from "@/js/msp.svelte.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
-  import {
-    busLabelFor,
-    busServoCount,
-    busServosActive,
-    pwmServoCount,
-    servoDataIndex,
-  } from "@/js/servoLayout.js";
+  import { servoDataIndex, servoOutputLayout } from "@/js/servoLayout.js";
 
   import OutputIcon from "./OutputIcon.svelte";
   import {
@@ -216,29 +210,10 @@
     new Set([...groups.values()].flatMap((s) => [...s])),
   );
 
-  // Needed to read a servo's live position back: MSP_SERVO's payload is
-  // packed around the PWM servo count, not indexed by servo number.
-  // See servoDataIndex.
-  let busActive = $derived(
-    busServosActive(FC.CONFIG.apiVersion, FC.SERIAL_CONFIG?.ports),
-  );
-
-  let pwmServos = $derived(
-    pwmServoCount(
-      busActive,
-      FC.SERVO_CONFIG?.length ?? 0,
-      FC.CONFIG.servoCount,
-    ),
-  );
-
-  // For naming each output by what it drives, as the rules table does.
-  let layout = $derived({
-    pwmServos,
-    busServos: busServoCount(busActive),
-    motors: FC.CONFIG.motorCount,
-    busSources: FC.BUS_SERVO_CONFIG,
-    busLabel: busLabelFor(FC.SERIAL_CONFIG?.ports),
-  });
+  // For naming each output by what it drives, as the rules table does, and
+  // for reading a servo's live position back: before API 12.11 MSP_SERVO's
+  // payload is packed around the PWM servo count. See servoDataIndex.
+  let layout = $derived(servoOutputLayout(FC));
 
   /**
    * A motor can't actually be driven from here: firmware's motorUpdate()
@@ -423,7 +398,14 @@
         for (const dst of groups.keys()) {
           if (!isSimulated(dst)) {
             next[dst] =
-              FC.SERVO_DATA[servoDataIndex(dst, pwmServos, busActive)];
+              FC.SERVO_DATA[
+                servoDataIndex(
+                  dst,
+                  layout.pwmServos,
+                  layout.busActive,
+                  layout.unified,
+                )
+              ];
           }
         }
         liveValues = next;

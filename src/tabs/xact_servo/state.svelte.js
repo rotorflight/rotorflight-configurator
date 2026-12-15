@@ -1,5 +1,7 @@
 import diff from "microdiff";
+import semver from "semver";
 
+import { API_VERSION_12_11 } from "@/js/configurator.svelte.js";
 import { FC } from "@/js/fc.svelte.js";
 import { GUI } from "@/js/gui.js";
 import { i18n } from "@/js/localization.js";
@@ -8,9 +10,12 @@ import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { bit_check } from "@/js/serial_backend.js";
 
 import {
+  FIELD_LABELS,
+  SaveState,
   buildServoParamsPayload,
   parseServoList,
   parseServoParams,
+  servoSetupValues,
 } from "./protocol.js";
 
 export const View = {
@@ -45,8 +50,31 @@ const PARAMS_POLL_INTERVAL_MS = 250;
 const LIST_REFRESH_TIMEOUT_MS = 4000;
 const LIST_REFRESH_INTERVAL_MS = 500;
 
+// A save writes each changed field and waits for the servo's answer (up to 2 × 100 ms each),
+// lets the servo settle and reads it back. 16 writes that all go unanswered take about 3.5 s.
+const SAVE_VERIFY_TIMEOUT_MS = 10000;
+const SAVE_POLL_INTERVAL_MS = 250;
+
+// The firmware reports whether a save took (API 12.11 on)
+function firmwareVerifiesSaves() {
+  return semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_11);
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Rejects when `promise` has not settled by `deadline` (MSP.promise() has
+// no timeout of its own).
+function beforeDeadline(promise, deadline) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("no answer before the deadline")),
+      Math.max(0, deadline - Date.now()),
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 // The firmware answers with an MSP error (e.g. MSP_SET_XACT_SCAN / MSP_SET_XACT_PARAMS while
@@ -64,6 +92,10 @@ class State {
   values = $state({});
   error = $state(null);
   saveFailed = $state(false);
+  // Why the last save failed: { key, params } for i18n, or null
+  saveError = $state(null);
+  // SaveState while a save runs, else null
+  saveProgress = $state(null);
 
   // Servos discovered by the last scan: [{ physicalId, appIdOffset, conflict, ready, channel }]
   servos = $state([]);
@@ -94,6 +126,8 @@ class State {
     this.initialValues = null;
     this.error = null;
     this.saveFailed = false;
+    this.saveError = null;
+    this.saveProgress = null;
     this.servos = [];
     this.selectedPhysicalId = null;
   }
@@ -105,14 +139,25 @@ class State {
 
   async fetchParams(physicalId) {
     const response = await request(MSPCodes.MSP_XACT_PARAMS, [physicalId]);
-    return parseServoParams(response.data);
+    return parseServoParams(response.data, firmwareVerifiesSaves());
+  }
+
+  // The servo's settings without the save state the firmware reports with them
+  static settingsOf(params) {
+    const { saveState: _state, saveFailedField: _field, ...settings } = params;
+    return settings;
   }
 
   applyFoundParams(physicalId, params) {
     this.selectedPhysicalId = physicalId;
-    this.values = params;
+    this.values = State.settingsOf(params);
     this.initialValues = $state.snapshot(this.values);
     this.view = View.FORM;
+  }
+
+  // Fill in the bus address and channel for "servo n"; saved with the next Save
+  applyServoSetup(servoNumber) {
+    this.values = servoSetupValues(this.values, servoNumber);
   }
 
   async scan() {
@@ -121,6 +166,7 @@ class State {
     this.view = View.SCANNING;
     this.error = null;
     this.saveFailed = false;
+    this.saveError = null;
     this.servos = [];
 
     try {
@@ -188,6 +234,7 @@ class State {
     this.view = View.SCANNING;
     this.error = null;
     this.saveFailed = false;
+    this.saveError = null;
 
     try {
       const deadline = Date.now() + PARAMS_TIMEOUT_MS;
@@ -219,6 +266,7 @@ class State {
     this.initialValues = null;
     this.selectedPhysicalId = null;
     this.saveFailed = false;
+    this.saveError = null;
     this.view = View.LIST;
     try {
       this.servos = await this.fetchServoList();
@@ -228,59 +276,145 @@ class State {
     this.refreshListInBackground();
   }
 
-  // Never rejects: failures are reported via saveFailed and the log, so the tab-exit save
-  // path (which chains .finally()) and the toolbar button both behave.
+  fail(key, params) {
+    this.saveFailed = true;
+    this.saveError = key ? { key, params } : null;
+    GUI.log(i18n.getMessage("xactServoSaveFailed"));
+  }
+
+  // Why the firmware would refuse this save, as an i18n key, or null. The firmware checks the
+  // same, but answers only with an MSP error.
+  saveBlockedReason() {
+    if (this.values.duplicateAppId) {
+      return "xactServoSaveDuplicateAppId";
+    }
+    const taken = this.servos.some(
+      (s) =>
+        s.physicalId !== this.selectedPhysicalId &&
+        s.physicalId === this.values.physicalId,
+    );
+    return taken ? "xactServoSavePhysicalIdTaken" : null;
+  }
+
+  // Poll the servo until the firmware has read it back after the save
+  async waitForVerify(physicalId) {
+    const deadline = Date.now() + SAVE_VERIFY_TIMEOUT_MS;
+    let params = await beforeDeadline(this.fetchParams(physicalId), deadline);
+    while (
+      (params.saveState === SaveState.WRITING ||
+        params.saveState === SaveState.VERIFYING) &&
+      Date.now() < deadline
+    ) {
+      this.saveProgress = params.saveState;
+      await delay(SAVE_POLL_INTERVAL_MS);
+      params = await beforeDeadline(this.fetchParams(physicalId), deadline);
+    }
+    return params;
+  }
+
+  // Never rejects: failures are reported via saveFailed/saveError and the log, so the tab-exit
+  // save path (which chains .finally()) and the toolbar button both behave.
   async onSave() {
     this.saveFailed = false;
+    this.saveError = null;
 
     if (this.armed) {
-      this.saveFailed = true;
-      GUI.log(i18n.getMessage("xactServoSaveFailed"));
+      this.fail("xactServoArmedWarning");
       return;
     }
 
+    const blocked = this.saveBlockedReason();
+    if (blocked) {
+      this.fail(blocked);
+      return;
+    }
+
+    const wanted = $state.snapshot(this.values);
+    this.saveProgress = SaveState.WRITING;
+
     try {
-      const payload = buildServoParamsPayload(
-        this.selectedPhysicalId,
-        this.values,
-      );
+      const payload = buildServoParamsPayload(this.selectedPhysicalId, wanted);
       await request(MSPCodes.MSP_SET_XACT_PARAMS, Array.from(payload));
     } catch (err) {
+      // Refused: the servo keeps its settings and the form stays on it
       console.warn("XACT servo save failed", err);
-      this.saveFailed = true;
-      GUI.log(i18n.getMessage("xactServoSaveFailed"));
+      this.saveProgress = null;
+      this.fail(null);
       return;
     }
 
-    // If this save renamed the servo's own Physical ID, the firmware now tracks it under
-    // the new one (see fbus_xact.c's XACT_FIELD_PHYSICAL_ID write) -- follow the rename so
-    // the verification re-fetch below, and anything afterwards (Save again, back to list),
-    // addresses the servo correctly instead of a Physical ID nothing answers to anymore.
-    this.selectedPhysicalId = this.values.physicalId;
+    // The firmware tracks a renamed servo under its new Physical ID from now on
+    this.selectedPhysicalId = wanted.physicalId;
 
     try {
-      // The firmware can silently refuse the write (e.g. this servo shares its App ID with
-      // another discovered one -- see fbusXactHasDuplicateAppId()) while still ACK'ing the
-      // MSP frame itself, so trusting `this.values` as "now saved" would hide that. Re-fetch
-      // from the firmware's own cache instead: a refused write shows up as the values not
-      // having actually changed.
-      this.values = await this.fetchParams(this.selectedPhysicalId);
-      this.initialValues = $state.snapshot(this.values);
+      if (firmwareVerifiesSaves()) {
+        let params;
+        try {
+          params = await this.waitForVerify(this.selectedPhysicalId);
+        } catch (err) {
+          // No answer in time: reported as a failed save, Save stays offered
+          console.warn("XACT servo save check failed", err);
+          this.fail("xactServoSaveTimeout");
+          // The FC stopped answering: no list refresh, which could wait for
+          // good (finally still ends the save)
+          return;
+        }
+        this.reportVerify(params, wanted);
+      } else {
+        // Older firmware does not read the servo back: show its cache
+        this.values = State.settingsOf(
+          await this.fetchParams(this.selectedPhysicalId),
+        );
+        this.initialValues = $state.snapshot(this.values);
+        GUI.log(i18n.getMessage("xactServoSaved"));
+      }
 
-      // Refresh the discovered-servo list too -- it drives the form's live Physical ID/App
-      // ID collision checks, and a stale entry for this same servo's pre-save identity would
-      // otherwise look like a collision with itself after a rename.
+      // The list drives the form's Physical ID/App ID collision checks
       this.servos = await this.fetchServoList();
     } catch (err) {
-      console.warn("XACT servo re-read after save failed", err);
+      console.warn("XACT servo read-back after save failed", err);
       this.error = err?.message ?? String(err);
+    } finally {
+      this.saveProgress = null;
+    }
+  }
+
+  reportVerify(params, wanted) {
+    const settings = State.settingsOf(params);
+
+    if (params.saveState === SaveState.OK) {
+      this.values = settings;
+      this.initialValues = $state.snapshot(this.values);
+      GUI.log(i18n.getMessage("xactServoSaved"));
+      return;
     }
 
-    GUI.log(i18n.getMessage("xactServoSaved"));
+    if (params.saveState === SaveState.FAILED && params.ready) {
+      // What the servo has is the baseline; the form keeps what was asked for, so Save
+      // tries again
+      this.initialValues = settings;
+      this.values = { ...settings, ...wanted };
+      const label = FIELD_LABELS[params.saveFailedField];
+      this.fail("xactServoSaveNotTaken", {
+        field: label
+          ? i18n.getMessage(label)
+          : `0x${params.saveFailedField.toString(16)}`,
+      });
+      return;
+    }
+
+    // Failed with the read-back incomplete (saveFailedField is SAVE_NO_ANSWER)
+    if (params.saveState === SaveState.FAILED) {
+      this.fail("xactServoSaveNoAnswer");
+      return;
+    }
+
+    this.fail("xactServoSaveTimeout");
   }
 
   onRevert() {
     this.saveFailed = false;
+    this.saveError = null;
     this.values = { ...this.initialValues };
   }
 }

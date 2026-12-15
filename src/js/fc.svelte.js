@@ -185,6 +185,9 @@ class FlightController {
     };
     this.FBUS_MASTER_CONFIG = {
       forwardedSensors:            [],
+      // Payload version 2; null when the firmware doesn't send them
+      pinSwap:                     null,
+      inverted:                    null,
     };
     // MSP2_GET_SRXL2_ESC_CONFIG: throttle_rate_hz, telem_interval_frames, motor2_channel.
     // Null until read, and on firmware without the message.
@@ -227,6 +230,10 @@ class FlightController {
       coll_geo_correction:        0,
       coll_tilt_correction_pos:   0,
       coll_tilt_correction_neg:   0,
+      sbus_out_channels:          0,
+      fbus_master_channels:       0,
+      bus_servo_count:            0,
+      pwm_servo_count:            0,
     };
 
     this.MIXER_INPUTS =             [];

@@ -89,7 +89,9 @@ export const Mixer = {
     SWASH_TYPE_90L:     5,
     SWASH_TYPE_90V:     6,
 
+    // MIXER_RULE_COUNT before API 12.11; from 12.11 the firmware has 48.
     RULE_COUNT: 32,
+    RULE_COUNT_12_11: 48,
 
     OVERRIDE_MIN: -2500,
     OVERRIDE_MAX:  2500,

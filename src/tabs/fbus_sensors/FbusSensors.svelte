@@ -4,6 +4,11 @@
   import Page from "@/components/Page.svelte";
   import Switch from "@/components/Switch.svelte";
 
+  import {
+    FBUS_INVALID_PHYSICAL_ID,
+    formatPhysicalId,
+    isForwardablePhysicalId,
+  } from "@/js/fbusIds.js";
   import { FC } from "@/js/fc.svelte.js";
   import { Features } from "@/js/features.svelte.js";
   import { GUI } from "@/js/gui.js";
@@ -17,10 +22,10 @@
   // Mirrors fbusSensorGetSourceName() in drivers/fbus_sensor.c
   const SOURCE_NAMES = ["FBUS", "S.Port"];
 
-  // Mirrors FBUS_MASTER_MAX_FORWARDED_SENSORS / FBUS_INVALID_PHYSICAL_ID in
-  // pg/fbus_master.h -- fixed-size slot array, 0xFF marks an empty slot.
+  // Mirrors FBUS_MASTER_MAX_FORWARDED_SENSORS in pg/fbus_master.h --
+  // fixed-size slot array, FBUS_INVALID_PHYSICAL_ID marks an empty slot.
   const FORWARD_SLOT_COUNT = 8;
-  const EMPTY_SLOT = 0xff;
+  const EMPTY_SLOT = FBUS_INVALID_PHYSICAL_ID;
 
   const POLL_INTERVAL_MS = 1000;
 
@@ -192,8 +197,29 @@
     }
   }
 
+  // Switching off is always allowed, so a reserved ID stored by older
+  // firmware can still be cleared.
+  function canToggle(sensor) {
+    return (
+      canForward &&
+      (sensor.forwarded || isForwardablePhysicalId(sensor.physicalId))
+    );
+  }
+
+  function forwardingTitle(sensor) {
+    if (!canForward) {
+      return $i18n.t("fbusSensorsForwardingUnavailable");
+    }
+    if (!isForwardablePhysicalId(sensor.physicalId)) {
+      return $i18n.t("fbusSensorsForwardingReservedId", {
+        1: formatPhysicalId(sensor.physicalId),
+      });
+    }
+    return undefined;
+  }
+
   async function toggleForwarding(sensor) {
-    if (togglingKey || !canForward) {
+    if (togglingKey || !canToggle(sensor)) {
       return;
     }
 
@@ -295,20 +321,20 @@
           <tbody>
             {#each sensors as sensor (rowKey(sensor))}
               <tr>
-                <td>{sensor.physicalId}</td>
+                <td class="physical-id">
+                  {formatPhysicalId(sensor.physicalId)}
+                </td>
                 <td>{sourceName(sensor.source)}</td>
                 <td class="name">{sensor.name}</td>
                 <td class="app-ids">{sensor.appIds.join(", ")}</td>
                 <td>{sensor.packetCount}</td>
                 <td
-                  class:dimmed={!canForward}
-                  title={!canForward
-                    ? $i18n.t("fbusSensorsForwardingUnavailable")
-                    : undefined}
+                  class:dimmed={!canToggle(sensor)}
+                  title={forwardingTitle(sensor)}
                 >
                   <Switch
                     checked={sensor.forwarded}
-                    disabled={!canForward ||
+                    disabled={!canToggle(sensor) ||
                       (togglingKey !== null && togglingKey !== rowKey(sensor))}
                     onchange={() => toggleForwarding(sensor)}
                   />
@@ -623,6 +649,10 @@
 
   .name {
     font-weight: 600;
+  }
+
+  .physical-id {
+    font-variant-numeric: tabular-nums;
   }
 
   .app-ids {

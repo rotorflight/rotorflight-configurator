@@ -28,7 +28,12 @@
     }
   });
 
-  function bandCentre(config) {
+  // A servo only on a bus (API 12.11) is centred at 1500 us, the middle
+  // of the bus channel; a PWM servo at its band's centre.
+  const BUS_CENTRE = 1500;
+
+  function bandCentre(servo, config) {
+    if (servo.pwm === false) return BUS_CENTRE;
     return config.mid > 860 ? 1520 : 760;
   }
 
@@ -86,7 +91,7 @@
 <div class="servos">
   {#each wiz.servos as s (s.servo)}
     {@const config = FC.SERVO_CONFIG[s.servo]}
-    {@const centre = bandCentre(config)}
+    {@const centre = bandCentre(s, config)}
     {@const offset = config.mid - centre}
     {@const far = Math.abs(offset) > MID_WARN_US}
     {@const reversed = (config.flags & FLAG_REVERSE) !== 0}

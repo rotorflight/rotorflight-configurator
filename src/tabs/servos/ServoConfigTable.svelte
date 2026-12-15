@@ -8,21 +8,32 @@
   import { i18n } from "@/js/i18n.js";
   import {
     firmwareLimitsTravel,
+    servoMidRange,
     servoSignalRange,
     servoTravelLimited,
     servoTravelLimits,
   } from "@/js/servoLimits.js";
 
-  let { servos, hasExtendedServoScale, onFieldChange, onRateChange } = $props();
+  let {
+    servos,
+    hasExtendedServoScale,
+    unified = false,
+    onFieldChange,
+    onRateChange,
+  } = $props();
 
   const FLAG_REVERSE = 1;
   const FLAG_GEOCOR = 2;
 
   let scaleMin = $derived(hasExtendedServoScale ? 50 : 100);
 
-  // Bus servos have no Rate (Hz) setting; their column shows the source
-  // (RX or Mixer) instead. Each table is all PWM or all bus servos.
-  let isBusTable = $derived(servos.length > 0 && servos[0].isBusServo);
+  // Before API 12.11, bus servos have no Rate (Hz) setting; their column
+  // shows the source (RX or Mixer) instead, and each table is all PWM or all
+  // bus servos. With the one servo list (API 12.11) a servo without a PWM
+  // pin shows no rate.
+  let isBusTable = $derived(
+    servos.length > 0 && servos[0].signal === "legacy-bus",
+  );
 
   const BUS_SERVO_OFFSET = 8;
   const SOURCE_RX = 1;
@@ -75,9 +86,18 @@
     ),
   );
 
-  // No geometry correction for bus servos driven directly by the RX.
+  // No geometry correction for bus servos driven directly by the RX
+  // (before API 12.11; there is no RX source any more).
   function hasGeocor(servo) {
-    return !(servo.isBusServo && busSource(servo) === SOURCE_RX);
+    return !(servo.signal === "legacy-bus" && busSource(servo) === SOURCE_RX);
+  }
+
+  // What a servo drives, with the one servo list
+  function outputTag(servo) {
+    if (servo.pwm && servo.bus) return $i18n.t("servoOutputTagBoth");
+    if (servo.bus) return $i18n.t("servoOutputTagBus");
+    if (servo.pwm) return $i18n.t("servoOutputTagPwm");
+    return $i18n.t("servoOutputTagNone");
   }
 
   // CSS Grid instead of a <table>: HTML tables with border-collapse are
@@ -144,14 +164,13 @@
 
   function bounds(servo, field) {
     const limits = limitsTravel
-      ? servoTravelLimits(FC.SERVO_CONFIG[servo.index].mid, servo.isBusServo)
+      ? servoTravelLimits(FC.SERVO_CONFIG[servo.index].mid, servo.signal)
       : null;
-    if (servo.isBusServo) {
-      if (field === "mid") return { min: 1000, max: 2000 };
+    if (field === "mid") return servoMidRange(servo.signal);
+    if (servo.signal === "legacy-bus") {
       if (field === "min") return { min: limits?.min ?? -500, max: -1 };
       if (field === "max") return { min: 1, max: limits?.max ?? 500 };
     } else {
-      if (field === "mid") return { min: 50, max: 2250 };
       if (field === "min") return { min: limits?.min ?? -1000, max: 1000 };
       if (field === "max") return { min: -1000, max: limits?.max ?? 1000 };
     }
@@ -160,14 +179,14 @@
 
   function limited(servo) {
     if (!limitsTravel) return { min: false, max: false };
-    return servoTravelLimited(FC.SERVO_CONFIG[servo.index], servo.isBusServo);
+    return servoTravelLimited(FC.SERVO_CONFIG[servo.index], servo.signal);
   }
 
   function limitTitle(servo, field) {
     if (!limited(servo)[field]) {
       return undefined;
     }
-    const signal = servoSignalRange(servo.isBusServo);
+    const signal = servoSignalRange(servo.signal);
     return $i18n.t("servoTravelLimitedHelp", {
       1: FC.SERVO_CONFIG[servo.index].mid,
       2: field === "max" ? signal.max : signal.min,
@@ -180,7 +199,7 @@
   // (mid + min) at 0 %, the centre at 50 %, the upper limit (mid + max) at 100 %. A
   // 300 us or 200 us centre is then drawn in the middle, not off the chart.
   function meterPercent(servo) {
-    if (servo.isBusServo) {
+    if (servo.signal === "legacy-bus") {
       const { min, max } = BUS_METER_RANGE;
       const value = FC.SERVO_DATA[servo.index] ?? min;
       return Math.min(100, Math.max(0, (100 * (value - min)) / (max - min)));
@@ -260,12 +279,16 @@
     </span>
   {:else if field.key === "rate"}
     <span>
-      <NumberInput
-        min="50"
-        max="5000"
-        bind:value={config.rate}
-        onchange={() => onRateChange(servo.index)}
-      />
+      {#if servo.pwm}
+        <NumberInput
+          min="50"
+          max="5000"
+          bind:value={config.rate}
+          onchange={() => onRateChange(servo.index)}
+        />
+      {:else}
+        <span class="no-rate" title={$i18n.t("servoRateBusOnly")}>-</span>
+      {/if}
     </span>
   {:else if field.key === "speed"}
     <span>
@@ -322,7 +345,12 @@
 
     {#each servos as servo (servo.index)}
       <div class="servo-row" style="grid-template-columns: {gridColumns}">
-        <span class="servo-index">{servo.label}</span>
+        <span class="servo-index">
+          {servo.label}
+          {#if unified}
+            <span class="output-tag">{outputTag(servo)}</span>
+          {/if}
+        </span>
         {#each fields as field (field.key)}
           {@render control(servo, field)}
         {/each}
@@ -344,6 +372,9 @@
       <div class="compact-title">
         {$i18n.t("servoNumber")}
         {servo.label}
+        {#if unified}
+          <span class="output-tag">{outputTag(servo)}</span>
+        {/if}
       </div>
 
       {#each fields as field (field.key)}
@@ -386,6 +417,19 @@
 </div>
 
 <style lang="scss">
+  .output-tag {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: var(--color-text-soft);
+  }
+
+  .no-rate {
+    display: block;
+    text-align: center;
+    color: var(--color-text-soft);
+  }
+
   .servo-config {
     width: 100%;
     margin-top: 2px;

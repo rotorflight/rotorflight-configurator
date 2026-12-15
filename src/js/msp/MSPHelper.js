@@ -4,6 +4,7 @@ import {
     API_VERSION_12_7,
     API_VERSION_12_8,
     API_VERSION_12_9,
+    API_VERSION_12_11,
     CONFIGURATOR,
 } from "@/js/configurator.svelte.js";
 import { defaultHuffmanTree, defaultHuffmanLenIndex } from "@/js/default_huffman_tree.js";
@@ -621,13 +622,18 @@ MspHelper.prototype.process_data = function(dataHandler) {
             }
 
             case MSPCodes.MSP2_GET_FBUS_MASTER_CONFIG: {
-                data.readU8(); // payload version, unused for now
+                const version = data.readU8();
                 const forwardedSensors = [];
                 // matches FBUS_MASTER_MAX_FORWARDED_SENSORS in pg/fbus_master.h
                 for (let i = 0; i < 8; i++) {
                     forwardedSensors.push(data.readU8());
                 }
                 FC.FBUS_MASTER_CONFIG.forwardedSensors = forwardedSensors;
+                // Payload version 2: the port wiring. Null on older firmware,
+                // which neither sends nor takes it.
+                const wiring = version >= 2 && data.remaining() >= 2;
+                FC.FBUS_MASTER_CONFIG.pinSwap = wiring ? data.readU8() !== 0 : null;
+                FC.FBUS_MASTER_CONFIG.inverted = wiring ? data.readU8() !== 0 : null;
                 break;
             }
 
@@ -1054,6 +1060,15 @@ MspHelper.prototype.process_data = function(dataHandler) {
                 if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_8)) {
                     FC.MIXER_CONFIG.coll_tilt_correction_pos = data.read8();
                     FC.MIXER_CONFIG.coll_tilt_correction_neg = data.read8();
+                }
+                // API 12.11, the one servo list: bus output channel counts
+                // (0 when not built), the servos the bus outputs send and
+                // the PWM servo count
+                if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_11) && data.remaining() >= 4) {
+                    FC.MIXER_CONFIG.sbus_out_channels = data.readU8();
+                    FC.MIXER_CONFIG.fbus_master_channels = data.readU8();
+                    FC.MIXER_CONFIG.bus_servo_count = data.readU8();
+                    FC.MIXER_CONFIG.pwm_servo_count = data.readU8();
                 }
                 break;
             }
@@ -2139,6 +2154,12 @@ MspHelper.prototype.crunch = function(code) {
                 buffer.push8(FC.MIXER_CONFIG.coll_tilt_correction_pos)
                     .push8(FC.MIXER_CONFIG.coll_tilt_correction_neg);
             }
+            // API 12.11: the bus output channel counts. 0 (not built) keeps
+            // the FC's setting.
+            if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_11)) {
+                buffer.push8(FC.MIXER_CONFIG.sbus_out_channels ?? 0)
+                    .push8(FC.MIXER_CONFIG.fbus_master_channels ?? 0);
+            }
             break;
         }
 
@@ -2347,6 +2368,11 @@ MspHelper.prototype.crunch = function(code) {
             // matches FBUS_MASTER_MAX_FORWARDED_SENSORS in pg/fbus_master.h
             for (let i = 0; i < 8; i++) {
                 buffer.push8(FC.FBUS_MASTER_CONFIG.forwardedSensors[i] ?? 0xFF);
+            }
+            // Port wiring only to firmware that sent it (payload version 2)
+            if (FC.FBUS_MASTER_CONFIG.pinSwap != null) {
+                buffer.push8(FC.FBUS_MASTER_CONFIG.pinSwap ? 1 : 0)
+                      .push8(FC.FBUS_MASTER_CONFIG.inverted ? 1 : 0);
             }
             break;
         }

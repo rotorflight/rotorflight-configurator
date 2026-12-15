@@ -10,6 +10,11 @@ import { CONFIGURATOR } from "@/js/configurator.svelte.js";
 import { writeTextFile } from "@/js/filesystem.js";
 import { generateFilename } from "@/js/main.js";
 import { serial } from "@/js/serial.js";
+import {
+  backupServoLayout,
+  migrateServoBackup,
+  servoPinCount,
+} from "@/js/servoBackupMigration.js";
 
 export const BACKUP_TYPES = {
   DIFF: "diff",
@@ -77,6 +82,9 @@ const SAVE_RETRY_ATTEMPTS = 2;
 // "boot finished" signal to listen for), sized generously for that.
 const CLI_REBOOT_WAIT_MS = 3000;
 
+// How long a short query (the layout probe, the default pins) may take.
+const QUERY_MAX_WAIT_MS = 15000;
+
 // CliEngine writes its output straight into jQuery GUI elements. When there's
 // no visible CLI tab/dialog to give it (e.g. running from the Firmware
 // Flasher), hand it detached ones so it can still run.
@@ -111,14 +119,19 @@ function waitForCliValid(timeoutMs) {
 // Resolves once the output has been quiet for idleMs. With requireOutput, it also waits for the
 // first byte and rejects when none comes within FIRST_BYTE_MS, or when the whole wait passes
 // maxWaitMs: a dump read before the FC answered came back empty, and the file saved as 0 KB (#331).
-function waitForIdle(cliEngine, idleMs, { requireOutput = false, maxWaitMs = 0 } = {}) {
+function waitForIdle(
+  cliEngine,
+  idleMs,
+  { requireOutput = false, maxWaitMs = 0, onLine = undefined } = {},
+) {
   return new Promise((resolve, reject) => {
     const start = performance.now();
     let lastReceived = start;
     let received = false;
-    cliEngine.subscribeResponseCallback(() => {
+    cliEngine.subscribeResponseCallback((line) => {
       lastReceived = performance.now();
       received = true;
+      if (line !== undefined) onLine?.(line);
     });
     const finish = () => {
       clearInterval(check);
@@ -171,6 +184,123 @@ async function runCliCommand(cliEngine, command, waitOptions) {
   cliEngine.sendLine(command);
   await waitForIdle(cliEngine, CLI_IDLE_MS, waitOptions);
   return cliEngine.outputHistory;
+}
+
+// Sends one command and returns the lines the FC printed for it, taken as
+// they arrive (not from outputHistory, which a clear empties), or null if
+// the FC did not answer in time.
+async function cliCommandLines(cliEngine, command) {
+  const lines = [];
+  cliEngine.sendLine(command);
+  try {
+    await waitForIdle(cliEngine, CLI_IDLE_MS, {
+      requireOutput: true,
+      maxWaitMs: QUERY_MAX_WAIT_MS,
+      onLine: (line) => lines.push(line),
+    });
+  } catch (err) {
+    console.log(`No answer to "${command}"`, err);
+    return null;
+  }
+  return lines;
+}
+
+/**
+ * The servo layout of the connected FC, from its answer to
+ * `get bus_servo_source_type`: "old" if it has the setting (two servo
+ * lists), "new" if it calls the name invalid, null if neither came back.
+ */
+async function targetServoLayout(cliEngine) {
+  const lines = await cliCommandLines(cliEngine, "get bus_servo_source_type");
+  if (!lines) return null;
+  if (lines.some((line) => /^bus_servo_source_type\s*=/i.test(line.trim()))) return "old";
+  if (lines.some((line) => /^###ERROR.*INVALID NAME/i.test(line.trim()))) return "new";
+  return null;
+}
+
+/**
+ * The target's own `resource SERVO` pins, as `defaults nosave` at the start
+ * of a replay leaves them, from `dump hardware defaults`: a changed pin is
+ * printed with its default as a `#resource` comment, an unchanged one as it
+ * is. Returned as `resource` lines, or null if the FC did not answer.
+ */
+// Whether a replay of `text` starts from the target's defaults.
+function resetsToDefaults(text) {
+  return /^\s*defaults\s+nosave\b/im.test(text);
+}
+
+// The target's `resource SERVO` pins as it runs now, from `resource`, or
+// null if the FC did not answer.
+async function targetLiveServoPins(cliEngine) {
+  const lines = await cliCommandLines(cliEngine, "resource");
+  if (!lines) return null;
+  return lines.filter((line) => /^\s*resource\s+servo\s/i.test(line)).join("\n");
+}
+
+async function targetDefaultServoPins(cliEngine) {
+  const lines = await cliCommandLines(cliEngine, "dump hardware defaults");
+  if (!lines) return null;
+  const pins = new Map();
+  const defaults = new Map();
+  for (const raw of lines) {
+    const line = raw.trim();
+    const match = line.match(/^(#?)\s*resource\s+servo\s+(\d+)\s+(\S+)$/i);
+    if (!match) continue;
+    (match[1] ? defaults : pins).set(match[2], match[3]);
+  }
+  for (const [index, pin] of defaults) pins.set(index, pin);
+  return [...pins].map(([index, pin]) => `resource SERVO ${index} ${pin}`).join("\n");
+}
+
+/**
+ * Adapts a backup to the servo layout of the FC it is restored on, on an
+ * already-connected, already-in-CLI-mode `cliEngine`. A backup made with two
+ * servo lists (before API 12.11) is rewritten for firmware with one (see
+ * servoBackupMigration.js); anything else is returned as it is.
+ *
+ * The target is told by asking it for `bus_servo_source_type`, which only
+ * firmware with two servo lists has; without a clear answer the backup is
+ * left as it is (with a note). Its PWM servo pins are its default ones when
+ * the replay starts with `defaults nosave` (a full backup), otherwise the
+ * ones it runs now, with the backup's own SERVO pins over them, as the
+ * replay will set them.
+ *
+ * @returns {Promise<{text: string, notes: Array<{key: string, args?: object}>}>}
+ */
+export async function adaptBackupForTarget(cliEngine, text) {
+  if (backupServoLayout(text) !== "old") {
+    return { text, notes: [] };
+  }
+
+  const layout = await targetServoLayout(cliEngine);
+  if (layout === "old") {
+    return { text, notes: [] };
+  }
+  // A full backup is replayed over the target's defaults; a snippet without
+  // `defaults nosave` over what the target runs now.
+  let targetPins = null;
+  if (layout === "new") {
+    targetPins = resetsToDefaults(text)
+      ? await targetDefaultServoPins(cliEngine)
+      : await targetLiveServoPins(cliEngine);
+  }
+  if (targetPins === null) {
+    // No clear answer: restore the backup as it is rather than guess.
+    return { text, notes: [{ key: "servoMigrationSkipped" }] };
+  }
+
+  const pwmServoCount = servoPinCount(`${targetPins}\n${text}`) ?? 0;
+  const migrated = migrateServoBackup(text, { pwmServoCount });
+  if (!migrated.changed) {
+    return { text, notes: [] };
+  }
+  return {
+    text: migrated.text,
+    notes: [
+      { key: "servoMigrationApplied", args: { 1: pwmServoCount } },
+      ...migrated.notes,
+    ],
+  };
 }
 
 // True if `text`'s last command is a bare `save` -- i.e. it looks like a full
@@ -307,8 +437,10 @@ async function captureOverSerial(port, baud, command, onStatus) {
  * resending. Resolves true only once a reboot was actually observed; false
  * if the replay couldn't be sent at all, or the FC never rebooted after it.
  * `onStatus`, if given, is called with "connecting" then "running".
+ * `onNotes`, if given, gets what adapting the backup to the target's servo
+ * layout changed (see adaptBackupForTarget()).
  */
-export async function restoreOverSerial(port, baud, backupText, onStatus) {
+export async function restoreOverSerial(port, baud, backupText, onStatus, onNotes) {
   let valid = false;
   let cliEngine;
   let onReceive;
@@ -351,7 +483,9 @@ export async function restoreOverSerial(port, baud, backupText, onStatus) {
   if (!valid) return false;
 
   onStatus?.("running");
-  const rebooted = await replayBackup(cliEngine, backupText);
+  const adapted = await adaptBackupForTarget(cliEngine, backupText);
+  if (adapted.notes.length > 0) onNotes?.(adapted.notes);
+  const rebooted = await replayBackup(cliEngine, adapted.text);
 
   if (!rebooted) {
     console.log(

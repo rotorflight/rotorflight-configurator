@@ -1473,6 +1473,11 @@
         (status) => {
           restoreRun.status = status === "running" ? "running" : "connecting";
         },
+        (notes) => {
+          for (const note of notes) {
+            GUI.log($i18n.t(note.key, note.args));
+          }
+        },
       );
     } catch (error) {
       console.warn("Configuration restore failed", error);
