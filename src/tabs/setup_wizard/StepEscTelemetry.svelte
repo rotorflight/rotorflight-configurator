@@ -373,8 +373,8 @@
             </option>
           {/if}
           <!-- Disabled (0) is the Not used tile. -->
-          {#each motorState.telemetryProtocols as proto, index (proto)}
-            {#if index > 0}
+          {#each motorState.telemetryProtocols as proto, index (index)}
+            {#if index > 0 && proto}
               <option value={index}>{proto}</option>
             {/if}
           {/each}
