@@ -1,5 +1,6 @@
 <script>
   import diff from "microdiff";
+  import semver from "semver";
   import { onDestroy, onMount } from "svelte";
 
   import Field from "@/components/Field.svelte";
@@ -8,6 +9,7 @@
   import Select from "@/components/Select.svelte";
   import Switch from "@/components/Switch.svelte";
 
+  import { API_VERSION_12_10 } from "@/js/configurator.svelte.js";
   import { FC } from "@/js/fc.svelte.js";
   import { GUI } from "@/js/gui.js";
   import { getTabHelpURL } from "@/js/help.js";
@@ -17,7 +19,7 @@
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { reinitialiseConnection } from "@/js/serial_backend.js";
 
-  const GPS_PROTOCOLS = ["NMEA", "UBLOX", "MSP", "FBUS"];
+  const GPS_PROTOCOLS = ["NMEA", "UBLOX", "MSP", "FBUS", "CRSF"];
   // The web build is served from a sub-directory, so resolve against the page.
   const MAP_URL =
     __BACKEND__ === "web"
@@ -68,10 +70,15 @@
     ].map((key, value) => ({ value, label: $i18n.t(key) })),
   );
 
-  const protocolOptions = GPS_PROTOCOLS.map((name, value) => ({
-    value,
-    label: name,
-  }));
+  // CRSF needs API 12.10. It is also listed for a board that already stores it.
+  let protocolOptions = $derived(
+    GPS_PROTOCOLS.map((name, value) => ({ value, label: name })).filter(
+      ({ value, label }) =>
+        label !== "CRSF" ||
+        FC.GPS_CONFIG?.provider === value ||
+        semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_10),
+    ),
+  );
 
   // `home_point_once`/`ublox_use_galileo`/`auto_baud`/`auto_config` are
   // stored as 0/1 ints over the wire, not booleans - these bridge them to
@@ -104,9 +111,11 @@
   let fbusSelected = $derived(
     FC.GPS_CONFIG?.provider === GPS_PROTOCOLS.indexOf("FBUS"),
   );
-  // FBUS receives GPS as pushed sensor telemetry instead of driving a GPS
-  // receiver over a serial port of its own.
-  let pushedDataSelected = $derived(fbusSelected);
+  // FBUS and CRSF receive GPS as pushed sensor telemetry instead of driving a
+  // GPS receiver over a serial port of its own.
+  let pushedDataSelected = $derived(
+    fbusSelected || FC.GPS_CONFIG?.provider === GPS_PROTOCOLS.indexOf("CRSF"),
+  );
   let fbusSatelliteCountUnknown = $derived(
     fbusSelected && FC.GPS_DATA?.fix && FC.GPS_DATA?.numSat === 0,
   );
