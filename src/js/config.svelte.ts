@@ -75,6 +75,12 @@ export type Config = {
   rememberLastTab: boolean;
   selectedBoard: string | null;
   sensorSettings: unknown;
+  // Tunes shared on tune.rotorflight.org: { id, url, deleteKey, model,
+  // createdAt }. The key is the only way to delete a tune again.
+  sharedTunes: unknown[];
+  // What was typed in when sharing: { pilot, models: { [model]: { notes,
+  // equipment } } }
+  sharedTuneDetails: Record<string, unknown>;
   showAdvancedFirmwareOpts: boolean;
   showAllPorts: boolean;
   showLegacyTargets: boolean;
@@ -115,6 +121,8 @@ const _config: Config = $state({
   rememberLastTab: true,
   selectedBoard: null,
   sensorSettings: null,
+  sharedTunes: [],
+  sharedTuneDetails: {},
   showAdvancedFirmwareOpts: false,
   showAllPorts: false,
   showLegacyTargets: false,

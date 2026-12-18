@@ -31,6 +31,7 @@
 
   import EffectivePidGains from "./EffectivePidGains.svelte";
   import Governor from "./Governor.svelte";
+  import ShareTuneDialog from "./ShareTuneDialog.svelte";
   import {
     AXES,
     EXPERT_DEFAULTS,
@@ -72,6 +73,10 @@
   let copyDialogEl;
   let resetDialogEl;
   let profileChangeDialogEl;
+  let shareDialog;
+  // Sharing reads every profile by switching through them, so the polls
+  // below, which follow the active profile, pause while its dialog is open.
+  let sharing = false;
   let copyDestination = $state(0);
 
   let dirty = $derived(
@@ -256,7 +261,7 @@
   // The poll rewrites FC.PIDS and FC.PID_PROFILE, so it never runs while a
   // save is sending them.
   function pollLive() {
-    if (!live || saving || livePoll) {
+    if (!live || saving || sharing || livePoll) {
       return;
     }
     livePoll = (async () => {
@@ -278,7 +283,9 @@
     loading = false;
 
     statusPoller = setInterval(async () => {
+      if (sharing) return;
       await MSP.promise(MSPCodes.MSP_STATUS);
+      if (sharing) return;
       if (FC.CONFIG.profile !== mountedProfile) {
         mountedProfile = FC.CONFIG.profile;
         if (dirty) {
@@ -329,6 +336,12 @@
       copyDestination = copyOptions[0]?.value ?? 0;
       copyDialogEl.showModal();
     }
+  }
+
+  async function onClickShareTune() {
+    sharing = true;
+    await livePoll;
+    await shareDialog.open();
   }
 
   async function onConfirmCopyProfile() {
@@ -402,6 +415,9 @@
 {#snippet header()}
   <h1>{$i18n.t("tabProfiles")}</h1>
   <div class="grow"></div>
+  <button class="btn" disabled={loading || dirty} onclick={onClickShareTune}>
+    {$i18n.t("shareTune")}
+  </button>
   <button class="btn" disabled={dirty} onclick={onClickCopyProfile}>
     {$i18n.t("profilesCopyProfile")}
   </button>
@@ -1037,6 +1053,8 @@
     {/key}
   {/if}
 </Page>
+
+<ShareTuneDialog bind:this={shareDialog} onclose={() => (sharing = false)} />
 
 <dialog bind:this={copyDialogEl}>
   <h3>{$i18n.t("dialogCopyProfileTitle")}</h3>
