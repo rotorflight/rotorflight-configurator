@@ -70,16 +70,17 @@ export async function solve(challenge, difficulty, signal) {
 }
 
 /**
- * Shares a tune. Resolves to { id, url, delete_key }, or { id, url, existing }
- * if exactly this tune has been shared before.
+ * Shares a tune; `listed` lets the site's search find it. Resolves to
+ * { id, url, delete_key }, or { id, url, existing, listed } if exactly this
+ * tune has been shared before, which stays listed or not as it was.
  */
-export async function shareTune(tune, signal) {
+export async function shareTune(tune, listed, signal) {
   const { challenge, difficulty } = await request("challenge", { signal });
   const nonce = await solve(challenge, difficulty, signal);
   return request("tunes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ challenge, nonce, tune }),
+    body: JSON.stringify({ challenge, nonce, tune, listed }),
     signal,
   });
 }

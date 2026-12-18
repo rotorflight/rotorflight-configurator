@@ -176,13 +176,13 @@ describe("the tune server client", () => {
       .mockResolvedValueOnce(json(200, { challenge: "c", difficulty: 4 }))
       .mockResolvedValueOnce(json(201, { id: "x", url: "u", delete_key: "k" }));
     vi.stubGlobal("fetch", fetch);
-    expect(await shareTune({ model: "A" })).toEqual({
+    expect(await shareTune({ model: "A" }, true)).toEqual({
       id: "x",
       url: "u",
       delete_key: "k",
     });
     const body = JSON.parse(fetch.mock.calls[1][1].body);
-    expect(body).toMatchObject({ challenge: "c", tune: { model: "A" } });
+    expect(body).toMatchObject({ challenge: "c", tune: { model: "A" }, listed: true });
     expect(body.nonce).toMatch(/^\d+$/);
   });
 

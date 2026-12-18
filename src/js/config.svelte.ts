@@ -78,7 +78,7 @@ export type Config = {
   // Tunes shared on tune.rotorflight.org: { id, url, deleteKey, model,
   // createdAt }. The key is the only way to delete a tune again.
   sharedTunes: unknown[];
-  // What was typed in when sharing: { pilot, models: { [model]: { notes,
+  // What was typed in when sharing: { pilot, listed, models: { [model]: { notes,
   // equipment } } }
   sharedTuneDetails: Record<string, unknown>;
   showAdvancedFirmwareOpts: boolean;

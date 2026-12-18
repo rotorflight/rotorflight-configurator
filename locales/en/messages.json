@@ -11810,7 +11810,7 @@
         "message": "Disarm first. Reading the tune switches through all profiles."
     },
     "shareTuneNote": {
-        "message": "Your tune gets a page on tune.rotorflight.org. Anyone with the link can see what you enter here, the profiles you choose, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
+        "message": "Your tune gets a public page on tune.rotorflight.org with what you enter here, the profiles you choose, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
     },
     "shareTuneModel": {
         "message": "Helicopter"
@@ -11853,6 +11853,18 @@
     },
     "shareTuneNotesHint": {
         "message": "Links can't be shared, to keep spam out."
+    },
+    "shareTuneListed": {
+        "message": "Show in the search on tune.rotorflight.org"
+    },
+    "shareTuneListedHelp": {
+        "message": "Everyone can find your tune by helicopter, pilot or equipment."
+    },
+    "shareTuneUnlistedHelp": {
+        "message": "Only people with the link can find your tune."
+    },
+    "shareTuneExistingUnlisted": {
+        "message": "It isn't shown in the search. To change that, delete it and share it again."
     },
     "shareTuneVirtual": {
         "message": "Connect a real flight controller to share its tune."

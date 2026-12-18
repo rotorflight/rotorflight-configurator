@@ -39,6 +39,7 @@
 
   let tune = $state.raw(null);
   let form = $state({ model: "", pilot: "", notes: "", equipment: {} });
+  let listed = $state(true);
   let chosenPids = $state([]);
   let chosenRates = $state([]);
   let result = $state.raw(null);
@@ -84,6 +85,7 @@
       notes: details.models?.[model]?.notes ?? "",
       equipment: { ...details.models?.[model]?.equipment },
     };
+    listed = details.listed ?? true;
     chosenPids = distinctProfiles(tune.pidProfiles);
     chosenRates = distinctProfiles(tune.rateProfiles);
     step = "form";
@@ -94,6 +96,7 @@
     const { notes, equipment } = $state.snapshot(form);
     config.sharedTuneDetails = {
       pilot: form.pilot.trim(),
+      listed,
       models: { ...details.models, [model]: { notes, equipment } },
     };
   }
@@ -125,6 +128,7 @@
             chosenRates.includes(p.index),
           ),
         },
+        listed,
         controller.signal,
       );
       if (answer.delete_key) {
@@ -201,6 +205,9 @@
   {:else if step === "done"}
     <p class="text">
       {$i18n.t(result.existing ? "shareTuneExisting" : "shareTuneDone")}
+      {#if result.existing && listed && !result.listed}
+        {$i18n.t("shareTuneExistingUnlisted")}
+      {/if}
     </p>
     <div class="link">
       <input
@@ -301,6 +308,14 @@
             placeholder={$i18n.t("shareTuneNotesHint")}
             bind:value={form.notes}></textarea>
         </div>
+
+        <label class="check listed">
+          <input type="checkbox" bind:checked={listed} />
+          {$i18n.t("shareTuneListed")}
+        </label>
+        <p class="text">
+          {$i18n.t(listed ? "shareTuneListedHelp" : "shareTuneUnlistedHelp")}
+        </p>
       </fieldset>
 
       {#if error}
@@ -443,6 +458,10 @@
       height: 14px;
       accent-color: var(--color-accent-500);
     }
+  }
+
+  .listed {
+    margin-top: 14px;
   }
 
   .link {
