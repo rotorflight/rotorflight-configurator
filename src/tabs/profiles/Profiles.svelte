@@ -1046,7 +1046,8 @@
           </Section>
 
           {#if govEnabled}
-            <Governor onchange={() => (govChanged = true)} />
+            <!-- Sharing reads the other profiles, which isn't an edit. -->
+            <Governor onchange={() => (govChanged ||= !sharing)} />
           {/if}
         </div>
       </div>

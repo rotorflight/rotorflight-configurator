@@ -11863,6 +11863,9 @@
     "shareTuneUnlistedHelp": {
         "message": "Only people with the link can find your tune."
     },
+    "shareTuneExistingListed": {
+        "message": "It is shown in the search. To change that, delete it and share it again."
+    },
     "shareTuneExistingUnlisted": {
         "message": "It isn't shown in the search. To change that, delete it and share it again."
     },

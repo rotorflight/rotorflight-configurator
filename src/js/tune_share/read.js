@@ -75,6 +75,7 @@ export async function readTune() {
     await readPids();
     await readRates();
   }
-  if (armed) return null;
+  // The mode is fresh from going back to the profile.
+  if (armed || isArmed()) return null;
   return { ...setup(FC), pidProfiles, rateProfiles };
 }

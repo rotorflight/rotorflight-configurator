@@ -214,6 +214,21 @@ describe("the tune server client", () => {
     expect(body.nonce).toMatch(/^\d+$/);
   });
 
+  it("doesn't give up on a tune that is being sent", async () => {
+    const controller = new AbortController();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { challenge: "c", difficulty: 1 }))
+      .mockImplementationOnce(async (url, { signal }) => {
+        controller.abort();
+        signal.throwIfAborted();
+        return json(201, { id: "x", delete_key: "k" });
+      });
+    vi.stubGlobal("fetch", fetch);
+    const answer = await shareTune({ model: "A" }, true, controller.signal);
+    expect(answer.delete_key).toBe("k");
+  });
+
   it("passes on what the server says, and tells when there is no answer", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(

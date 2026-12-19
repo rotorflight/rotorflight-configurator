@@ -138,7 +138,7 @@
           ...config.sharedTunes,
         ]);
       }
-      // Closed right when the answer came: the tune is in the list.
+      // Closed while the tune was being sent: it is in the list.
       if (controller.signal.aborted) return;
       result = answer;
       copied = false;
@@ -207,6 +207,8 @@
       {$i18n.t(result.existing ? "shareTuneExisting" : "shareTuneDone")}
       {#if result.existing && listed && !result.listed}
         {$i18n.t("shareTuneExistingUnlisted")}
+      {:else if result.existing && !listed && result.listed}
+        {$i18n.t("shareTuneExistingListed")}
       {/if}
     </p>
     <div class="link">

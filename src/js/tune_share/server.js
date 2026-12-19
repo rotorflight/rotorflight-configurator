@@ -73,15 +73,18 @@ export async function solve(challenge, difficulty, signal) {
  * Shares a tune; `listed` lets the site's search find it. Resolves to
  * { id, url, delete_key }, or { id, url, existing, listed } if exactly this
  * tune has been shared before, which stays listed or not as it was.
+ *
+ * `signal` only stops it before the tune is sent: afterwards the server may
+ * have it already, and only its answer has the key to delete it.
  */
 export async function shareTune(tune, listed, signal) {
   const { challenge, difficulty } = await request("challenge", { signal });
   const nonce = await solve(challenge, difficulty, signal);
+  signal?.throwIfAborted();
   return request("tunes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ challenge, nonce, tune, listed }),
-    signal,
   });
 }
 
