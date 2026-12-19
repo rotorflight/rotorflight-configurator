@@ -11810,7 +11810,7 @@
         "message": "Disarm first. Reading the tune switches through all profiles."
     },
     "shareTuneNote": {
-        "message": "Your tune gets a public page on tunes.rotorflight.org with what you enter here, the profiles you choose, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
+        "message": "Your tune gets a public page on tunes.rotorflight.org with what you enter here, the profiles you choose, the flight controller and its firmware version, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
     },
     "shareTuneModel": {
         "message": "Helicopter"

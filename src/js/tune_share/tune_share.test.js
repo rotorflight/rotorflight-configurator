@@ -38,7 +38,11 @@ function fc() {
     CONFIG: {
       apiVersion: "12.9.0",
       flightControllerVersion: "4.6.0",
+      buildVersion: "4.6.0-RC1",
+      buildRevision: "7cd3d21",
+      manufacturerId: "RDMS",
       boardName: "NEXUS_XR",
+      targetName: "STM32F7X2",
     },
     PIDS: [
       [75, 90, 0, 115, 7, 30],
@@ -113,7 +117,9 @@ describe("the shared tune", () => {
   it("has the configured parts of the setup only", () => {
     const FC = fc();
     expect(setup(FC)).toEqual({
-      firmware: "4.6.0",
+      firmware: "4.6.0-RC1",
+      commit: "7cd3d21",
+      manufacturer: "RadioMaster",
       board: "NEXUS_XR",
       servos: {
         cyclic: { center_us: 760, rate_hz: 333 },
@@ -129,7 +135,29 @@ describe("the shared tune", () => {
     FC.MOTOR_CONFIG.main_rotor_gear_ratio = [1, 1];
     FC.MOTOR_CONFIG.tail_rotor_gear_ratio = [1, 1];
     FC.RX_CONFIG.serialrx_provider = 2;
-    expect(setup(FC)).toEqual({ firmware: "4.6.0", board: "NEXUS_XR" });
+    expect(Object.keys(setup(FC))).toEqual([
+      "firmware",
+      "commit",
+      "manufacturer",
+      "board",
+    ]);
+  });
+
+  it("copes with a flight controller that says little about itself", () => {
+    const FC = fc();
+    Object.assign(FC.CONFIG, {
+      buildVersion: undefined,
+      buildRevision: "norevis",
+      manufacturerId: "",
+      boardName: "",
+    });
+    const result = setup(FC);
+    expect(result).toMatchObject({ firmware: "4.6.0", board: "STM32F7X2" });
+    expect(result).not.toHaveProperty("commit");
+    expect(result).not.toHaveProperty("manufacturer");
+
+    FC.CONFIG.manufacturerId = "ABCD";
+    expect(setup(FC).manufacturer).toBe("ABCD");
   });
 
   it("finds the profiles that aren't copies", () => {

@@ -4,6 +4,7 @@ import {
   API_VERSION_12_8,
   API_VERSION_12_9,
 } from "@/js/configurator.svelte.js";
+import { manufacturers } from "@/js/manufacturers.js";
 import { toDisplay } from "@/tabs/rates/rateTypes.js";
 import { TBS_CRSF_ID } from "@/tabs/receiver/protocols.js";
 
@@ -80,12 +81,29 @@ export function rateProfile(FC, index) {
   return profile;
 }
 
+/** Only what the server takes in a name. */
+const identifier = (value) =>
+  (value ?? "").replace(/[^\w .+-]/g, "").slice(0, 40);
+
+/** The flight controller and the firmware on it. */
+function flightController({ CONFIG }) {
+  const { buildRevision, manufacturerId } = CONFIG;
+  const manufacturer = identifier(
+    manufacturers[manufacturerId]?.name ?? manufacturerId,
+  );
+  return {
+    // The full release name, such as 4.6.0-RC1.
+    firmware: identifier(CONFIG.buildVersion || CONFIG.flightControllerVersion),
+    // "norevis" when it wasn't built from a git checkout.
+    ...(/^[0-9a-f]{7}$/.test(buildRevision) && { commit: buildRevision }),
+    ...(manufacturer && { manufacturer }),
+    board: identifier(CONFIG.boardName || CONFIG.targetName),
+  };
+}
+
 /** What the FC knows about the setup; parts that aren't configured are left out. */
 export function setup(FC) {
-  const result = {
-    firmware: FC.CONFIG.flightControllerVersion,
-    board: FC.CONFIG.boardName.replace(/[^\w .+-]/g, "").slice(0, 40),
-  };
+  const result = flightController(FC);
 
   // Cyclic servos are the first three outputs, a tail servo the fourth.
   // Servos on a bus have settings of their own, which aren't shown.
