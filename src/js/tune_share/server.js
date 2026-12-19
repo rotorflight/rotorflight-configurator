@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 
 /*
-    Client for tune.rotorflight.org (rotorflight-tunes). Sharing needs no
+    Client for tunes.rotorflight.org (rotorflight-tunes). Sharing needs no
     account. Instead the server asks for some work per tune, about a second
     for a pilot but costly for a spammer: find a nonce for which
     SHA-256("<challenge>:<nonce>") starts with `difficulty` zero bits.
@@ -9,7 +9,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 
 // VITE_TUNE_SERVER: e.g. http://localhost:8767 to try a local server.
 export const TUNE_SERVER =
-  import.meta.env?.VITE_TUNE_SERVER || "https://tune.rotorflight.org";
+  import.meta.env?.VITE_TUNE_SERVER || "https://tunes.rotorflight.org";
 
 const TIMEOUT = 20000;
 

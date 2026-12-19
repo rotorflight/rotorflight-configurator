@@ -11810,7 +11810,7 @@
         "message": "Disarm first. Reading the tune switches through all profiles."
     },
     "shareTuneNote": {
-        "message": "Your tune gets a public page on tune.rotorflight.org with what you enter here, the profiles you choose, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
+        "message": "Your tune gets a public page on tunes.rotorflight.org with what you enter here, the profiles you choose, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
     },
     "shareTuneModel": {
         "message": "Helicopter"
@@ -11855,7 +11855,7 @@
         "message": "Links can't be shared, to keep spam out."
     },
     "shareTuneListed": {
-        "message": "Show in the search on tune.rotorflight.org"
+        "message": "Show in the search on tunes.rotorflight.org"
     },
     "shareTuneListedHelp": {
         "message": "Everyone can find your tune by helicopter, pilot or equipment."
@@ -11894,7 +11894,7 @@
         "message": "Open"
     },
     "shareTuneNoServer": {
-        "message": "tune.rotorflight.org can't be reached. Check your internet connection and try again."
+        "message": "tunes.rotorflight.org can't be reached. Check your internet connection and try again."
     },
     "shareTuneMine": {
         "message": "Tunes shared from this configurator ($1)"

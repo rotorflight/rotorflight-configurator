@@ -8,7 +8,7 @@ import { toDisplay } from "@/tabs/rates/rateTypes.js";
 import { TBS_CRSF_ID } from "@/tabs/receiver/protocols.js";
 
 /*
-    The tune as tune.rotorflight.org takes it (src/tune.rs in
+    The tune as tunes.rotorflight.org takes it (src/tune.rs in
     rotorflight-tunes describes the format), built from what MSP has put into
     FC. Nothing in it identifies the flight controller or its owner, apart
     from the names the pilot types in.

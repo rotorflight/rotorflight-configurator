@@ -75,7 +75,7 @@ export type Config = {
   rememberLastTab: boolean;
   selectedBoard: string | null;
   sensorSettings: unknown;
-  // Tunes shared on tune.rotorflight.org: { id, url, deleteKey, model,
+  // Tunes shared on tunes.rotorflight.org: { id, url, deleteKey, model,
   // createdAt }. The key is the only way to delete a tune again.
   sharedTunes: unknown[];
   // What was typed in when sharing: { pilot, listed, models: { [model]: { notes,

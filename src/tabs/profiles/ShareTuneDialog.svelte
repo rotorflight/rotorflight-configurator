@@ -14,7 +14,7 @@
   import { getRatesTypes } from "@/tabs/rates/rateTypes.js";
 
   /*
-    Shares the tune on tune.rotorflight.org and shows the link. The delete
+    Shares the tune on tunes.rotorflight.org and shows the link. The delete
     key the server gives is only kept in this configurator's settings
     (config.sharedTunes), as there are no accounts.
 
