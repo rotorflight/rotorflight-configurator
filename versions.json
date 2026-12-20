@@ -54,6 +54,17 @@
     },
     {
       "type": "pr",
+      "name": "565",
+      "path": "./pr/565/",
+      "branch": "feature/share-tune",
+      "date": "2026-12-20T10:46:56Z",
+      "number": 565,
+      "title": "Share tunes on tunes.rotorflight.org",
+      "url": "https://github.com/rotorflight/rotorflight-configurator/pull/565",
+      "draft": false
+    },
+    {
+      "type": "pr",
       "name": "559",
       "path": "./pr/559/",
       "branch": "feat/sbus2-esc-telemetry",
