@@ -7426,6 +7426,15 @@
     "firmwareFlasherConfigTooLarge": {
         "message": "The board config is too large to combine with this firmware. Remove unused settings from it, or flash without it and set the board up in the CLI."
     },
+    "firmwareFlasherBoardConfigMissing": {
+        "message": "The default config of {{target}} is not loaded. Without it the board would have no pins assigned, so it can't be flashed. Check the internet connection, then select another board and this one again, or load a .config file."
+    },
+    "firmwareFlasherNotFlashedNoConfig": {
+        "message": "Not flashed: the default config of {{target}} is not loaded."
+    },
+    "firmwareFlasherNoRoomForBoardConfig": {
+        "message": "Not flashed: no room for a board config in this firmware."
+    },
     "firmwareFlasherFlashFailed": {
         "message": "Flashing could not start. See the console for details."
     },
