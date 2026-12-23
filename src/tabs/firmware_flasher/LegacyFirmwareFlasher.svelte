@@ -31,6 +31,7 @@
   import { serial } from "@/js/serial.js";
 
   import DfuPermissionPrompt from "./DfuPermissionPrompt.svelte";
+  import { checkOwnFirmware, inspectFirmware } from "./own_firmware.js";
   import {
     FLASH_MESSAGE_TYPES,
     flashState,
@@ -92,7 +93,7 @@
 
   let localFirmwareLoaded = $state(false);
   let intelHex;
-  let parsedHex = $state(null);
+  let parsedHex = $state.raw(null);
   let unifiedTarget = $state({});
   let isConfigLocal = $state(false);
   let boardDetectionInProgress = $state(false);
@@ -112,6 +113,20 @@
   let detectTimer;
   let detectConnectDelayTimer;
   let detectMspHelper;
+
+  // What there is to say about the user's own .hex on the selected board.
+  let ownFirmwareCheck = $derived(
+    parsedHex?.own
+      ? checkOwnFirmware(parsedHex.own, {
+          target: selectedBoard,
+          label: selectedBoard,
+          published: boardsLoading || !!unifiedConfigs[selectedBoard],
+          mcu: bareBoard,
+          knownMcus: Object.keys(releases),
+          configFile: isConfigLocal ? unifiedTarget.fileName : null,
+        })
+      : { notes: [], stop: null },
+  );
 
   let boardGroups = $derived(
     buildTargetsByManufacturer(
@@ -558,14 +573,18 @@
     });
     if (!file) return;
 
-    if (file.name.endsWith(".hex")) {
+    if (file.name.toLowerCase().endsWith(".hex")) {
       intelHex = file.content;
       parsedHex = await parseHex(intelHex);
 
       if (parsedHex) {
         localFirmwareLoaded = true;
+        parsedHex.own = inspectFirmware(parsedHex);
+        // The file's own config stays the only one.
+        parsedHex.configInserted = !!parsedHex.own.config;
         flashingMessageLocal();
       } else {
+        localFirmwareLoaded = false;
         setFlashingMessage(
           $i18n.t("firmwareFlasherHexCorrupted"),
           FLASH_MESSAGE_TYPES.INVALID,
@@ -692,6 +711,13 @@
     if (!parsedHex) {
       flashState.message = $i18n.t("firmwareFlasherFirmwareNotLoaded");
       flashState.messageType = FLASH_MESSAGE_TYPES.NEUTRAL;
+      return;
+    }
+    if (ownFirmwareCheck.stop) {
+      setFlashingMessage(
+        $i18n.t("firmwareFlasherOwnFileStopped"),
+        FLASH_MESSAGE_TYPES.INVALID,
+      );
       return;
     }
 
@@ -1110,6 +1136,11 @@
     </div>
   {/if}
 
+  {#each ownFirmwareCheck.notes as note (note.key)}
+    <div class="note" class:warning={!note.ok}>
+      {$i18n.t(note.key, note.values)}
+    </div>
+  {/each}
   <div class="note warning">
     <div class="note-title">{$i18n.t("warningTitle")}</div>
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
