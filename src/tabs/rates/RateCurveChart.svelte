@@ -246,7 +246,7 @@
     drawStick(
       context,
       c.collective,
-      FC.RC_COMMAND[3],
+      live.collectiveCommand,
       live.collective,
       max.collective,
     );

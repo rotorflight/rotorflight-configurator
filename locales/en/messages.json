@@ -8367,6 +8367,36 @@
     "rateSetupRatesPreview": {
         "message": "Rates Preview"
     },
+    "collectiveCurveHeading": {
+        "message": "Collective Curve"
+    },
+    "collectiveCurveHelp": {
+        "message": "Sets the collective pitch along the stick travel. Set the pitch at low, center and high stick, then drag single points for a different shape. 100% is the maximum collective set in the rates above."
+    },
+    "collectiveCurveStick": {
+        "message": "Stick"
+    },
+    "collectiveCurvePitch": {
+        "message": "Pitch"
+    },
+    "collectiveCurveLow": {
+        "message": "Low"
+    },
+    "collectiveCurveCenter": {
+        "message": "Center"
+    },
+    "collectiveCurveHigh": {
+        "message": "High"
+    },
+    "collectiveCurveNow": {
+        "message": "Now"
+    },
+    "collectiveCurveStraighten": {
+        "message": "Straight lines"
+    },
+    "collectiveCurveStraightenHelp": {
+        "message": "Moves the points in between onto straight lines from low and high stick to center"
+    },
     "rateSetupDynamic": {
         "message": "Dynamics"
     },
