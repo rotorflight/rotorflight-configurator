@@ -54,6 +54,17 @@
     },
     {
       "type": "pr",
+      "name": "572",
+      "path": "./pr/572/",
+      "branch": "feature/collective-curve",
+      "date": "2026-12-24T21:22:40Z",
+      "number": 572,
+      "title": "Add the collective curve to the Rates tab",
+      "url": "https://github.com/rotorflight/rotorflight-configurator/pull/572",
+      "draft": false
+    },
+    {
+      "type": "pr",
       "name": "565",
       "path": "./pr/565/",
       "branch": "feature/share-tune",
