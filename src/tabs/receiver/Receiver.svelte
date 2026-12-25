@@ -53,6 +53,7 @@
 
   function snapshotState() {
     return $state.snapshot({
+      AUX_NAMES: FC.AUX_NAMES,
       RC_MAP: FC.RC_MAP,
       RSSI_CONFIG: FC.RSSI_CONFIG,
       RC_CONFIG: FC.RC_CONFIG,
@@ -75,6 +76,7 @@
     await MSP.promise(MSPCodes.MSP_FEATURE_CONFIG);
     await MSP.promise(MSPCodes.MSP_RX_CONFIG);
     await MSP.promise(MSPCodes.MSP_RX_MAP);
+    await MSP.promise(MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES);
     await MSP.promise(MSPCodes.MSP_RC_CONFIG);
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
     await MSP.promise(MSPCodes.MSP_RSSI_CONFIG);
@@ -133,6 +135,7 @@
       return MSP.promise(code, mspHelper.crunch(code));
     }
 
+    await mspHelper.sendAuxNames(initialState.AUX_NAMES);
     await save(MSPCodes.MSP_SET_RX_MAP);
     await save(MSPCodes.MSP_SET_RX_CONFIG);
     await save(MSPCodes.MSP_SET_RC_CONFIG);
@@ -148,6 +151,9 @@
   }
 
   export function onRevert() {
+    if (FC.AUX_NAMES) {
+      Object.assign(FC.AUX_NAMES, initialState.AUX_NAMES);
+    }
     Object.assign(FC.RC_MAP, initialState.RC_MAP);
     Object.assign(FC.RSSI_CONFIG, initialState.RSSI_CONFIG);
     Object.assign(FC.RC_CONFIG, initialState.RC_CONFIG);
