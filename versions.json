@@ -54,6 +54,17 @@
     },
     {
       "type": "pr",
+      "name": "582",
+      "path": "./pr/582/",
+      "branch": "feature/aux-channel-names",
+      "date": "2026-12-25T23:01:40Z",
+      "number": 582,
+      "title": "Name the AUX channels",
+      "url": "https://github.com/rotorflight/rotorflight-configurator/pull/582",
+      "draft": true
+    },
+    {
+      "type": "pr",
       "name": "572",
       "path": "./pr/572/",
       "branch": "feature/collective-curve",
