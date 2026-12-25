@@ -11793,5 +11793,116 @@
     },
     "remoteSupportPilotMustAllow": {
         "message": "The pilot shares from a browser, which only shares what they allow. Ask them for more if you need it."
+    },
+    "shareTune": {
+        "message": "Share tune"
+    },
+    "shareTuneTitle": {
+        "message": "Share your tune"
+    },
+    "shareTuneReading": {
+        "message": "Reading all profiles from the flight controller..."
+    },
+    "shareTuneReadFailed": {
+        "message": "The profiles couldn't be read from the flight controller."
+    },
+    "shareTuneArmed": {
+        "message": "Disarm first. Reading the tune switches through all profiles."
+    },
+    "shareTuneNote": {
+        "message": "Your tune gets a public page on tunes.rotorflight.org with what you enter here, the profiles you choose, the flight controller and its firmware version, and the servo, gear ratio and receiver settings. You can delete it again from this configurator."
+    },
+    "shareTuneModel": {
+        "message": "Helicopter"
+    },
+    "shareTunePilot": {
+        "message": "Pilot"
+    },
+    "shareTuneOptional": {
+        "message": "(optional)"
+    },
+    "shareTunePidProfiles": {
+        "message": "PID profiles"
+    },
+    "shareTuneRateProfiles": {
+        "message": "Rate profiles"
+    },
+    "shareTuneRateProfile": {
+        "message": "Rates #$1"
+    },
+    "shareTuneEquipment": {
+        "message": "Equipment"
+    },
+    "shareTuneServos": {
+        "message": "Servos"
+    },
+    "shareTuneBlades": {
+        "message": "Blades"
+    },
+    "shareTuneTailBlades": {
+        "message": "Tail blades"
+    },
+    "shareTuneMotor": {
+        "message": "Motor"
+    },
+    "shareTuneEsc": {
+        "message": "ESC"
+    },
+    "shareTuneNotes": {
+        "message": "Notes"
+    },
+    "shareTuneNotesHint": {
+        "message": "Links can't be shared, to keep spam out."
+    },
+    "shareTuneListed": {
+        "message": "Show in the search on tunes.rotorflight.org"
+    },
+    "shareTuneListedHelp": {
+        "message": "Everyone can find your tune by helicopter, pilot or equipment."
+    },
+    "shareTuneUnlistedHelp": {
+        "message": "Only people with the link can find your tune."
+    },
+    "shareTuneExistingListed": {
+        "message": "It is shown in the search. To change that, delete it and share it again."
+    },
+    "shareTuneExistingUnlisted": {
+        "message": "It isn't shown in the search. To change that, delete it and share it again."
+    },
+    "shareTuneVirtual": {
+        "message": "Connect a real flight controller to share its tune."
+    },
+    "shareTuneSubmit": {
+        "message": "Share"
+    },
+    "shareTuneSharing": {
+        "message": "Sharing..."
+    },
+    "shareTuneDone": {
+        "message": "Your tune is online. Send this link to whoever should see it:"
+    },
+    "shareTuneExisting": {
+        "message": "Exactly this tune was shared before. This is its link:"
+    },
+    "shareTuneLink": {
+        "message": "Link to the tune"
+    },
+    "shareTuneCopy": {
+        "message": "Copy link"
+    },
+    "shareTuneCopied": {
+        "message": "Copied"
+    },
+    "shareTuneOpen": {
+        "message": "Open"
+    },
+    "shareTuneNoServer": {
+        "message": "tunes.rotorflight.org can't be reached. Check your internet connection and try again."
+    },
+    "shareTuneMine": {
+        "message": "Tunes shared from this configurator ($1)"
+    },
+    "shareTuneDelete": {
+        "message": "Delete"
     }
 }
