@@ -41,6 +41,9 @@ const BUNDLE_DIR = "./bundle";
 const APP_DIR = "./app";
 const REDIST_DIR = "./redist";
 
+// public/ entries that are symlinks in git
+const PUBLIC_LINKS = ["images", "libraries", "locales", "resources"];
+
 const LINUX_INSTALL_DIR = "/opt/rotorflight";
 const LINUX_APP_DIR = `${LINUX_INSTALL_DIR}/${identity.name}`;
 
@@ -87,7 +90,13 @@ function clean_redist() {
 }
 
 function build_bundle() {
-  return gulp.series(clean_bundle, bundle_vite, bundle_src, bundle_deps);
+  return gulp.series(
+    clean_bundle,
+    bundle_vite,
+    bundle_public_links,
+    bundle_src,
+    bundle_deps,
+  );
 }
 
 function bundle_vite() {
@@ -95,6 +104,25 @@ function bundle_vite() {
   return runAsync(
     vite.build({ define: { __BACKEND__: JSON.stringify(backend) } }),
   );
+}
+
+/**
+ * Some public/ entries are git symlinks. A checkout without symlink support
+ * (the default on Windows) has a text file holding the link target instead,
+ * which Vite copies as is, leaving the app without its translations and
+ * images. Put the real directories in place.
+ */
+function bundle_public_links() {
+  return runAsync(async () => {
+    for (const name of PUBLIC_LINKS) {
+      const target = path.join(BUNDLE_DIR, name);
+      if ((await fs.stat(target)).isDirectory()) continue;
+
+      const link = (await fs.readFile(target, "utf8")).trim();
+      await fs.rm(target);
+      await fs.cp(path.resolve("public", link), target, { recursive: true });
+    }
+  });
 }
 
 function bundle_src() {
