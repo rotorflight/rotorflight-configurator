@@ -1,9 +1,15 @@
 <script>
   import Field from "@/components/Field.svelte";
+  import HelpIcon from "@/components/HelpIcon.svelte";
   import Meter from "@/components/Meter.svelte";
   import Section from "@/components/Section.svelte";
   import SubSection from "@/components/SubSection.svelte";
 
+  import {
+    AUX_NAME_LENGTH,
+    cleanAuxName,
+    withAuxName,
+  } from "@/js/aux_names.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
 
@@ -44,6 +50,11 @@
     "controlAxisAux26",
     "controlAxisAux27",
   ];
+
+  // Roll, pitch, yaw, collective and throttle come before AUX1.
+  const PRIMARY_CHANNEL_COUNT = 5;
+
+  let hasAuxNames = $derived(Array.isArray(FC.AUX_NAMES));
 
   const rssiOptions = [
     { value: 0, text: "rssiOptionAUTO" },
@@ -125,6 +136,28 @@
   let rssiPercent = $derived((FC.ANALOG.rssi / 1023) * 100);
 </script>
 
+<!-- The name goes with the function, not the radio channel: AUX1 keeps its name
+     when the channel order changes. -->
+{#snippet auxName(channelFunction)}
+  {#if hasAuxNames}
+    {@const aux = channelFunction - PRIMARY_CHANNEL_COUNT}
+    {#if aux >= 0 && aux < FC.AUX_NAMES.length}
+      <input
+        class="aux-name"
+        type="text"
+        maxlength={AUX_NAME_LENGTH}
+        placeholder={$i18n.t("receiverAuxNamePlaceholder")}
+        aria-label={`${$i18n.t(channelNames[channelFunction])} ${$i18n.t("receiverAuxName")}`}
+        value={FC.AUX_NAMES[aux]}
+        oninput={(e) => (FC.AUX_NAMES[aux] = cleanAuxName(e.target.value))}
+        onchange={(e) => (e.target.value = FC.AUX_NAMES[aux])}
+      />
+    {:else}
+      <span></span>
+    {/if}
+  {/if}
+{/snippet}
+
 <Section label="receiverBars">
   <SubSection>
     <Field id="receiver-channel-order-preset" label="receiverChannelOrder">
@@ -146,7 +179,13 @@
   <div class="divider"></div>
 
   <SubSection>
-    <div class="channel-group">
+    <div class="channel-group" class:named={hasAuxNames}>
+      {#if hasAuxNames}
+        <span class="name-header">
+          {$i18n.t("receiverAuxName")}
+          <HelpIcon>{$i18n.t("receiverAuxNameHelp")}</HelpIcon>
+        </span>
+      {/if}
       {#each { length: FC.RC_MAP.length } as _, i (i)}
         <span class="channel-index">{i + 1}</span>
         <select
@@ -156,12 +195,14 @@
             <option value={i}>{$i18n.t(channel)}</option>
           {/each}
         </select>
+        {@render auxName(FC.RC_MAP.indexOf(i))}
         <ChannelBar channel={i} />
       {/each}
       {#each { length: Math.min(FC.RC.active_channels, 18) - FC.RC_MAP.length } as _, i (i)}
         {@const channel = i + FC.RC_MAP.length}
         <span class="channel-index">{channel + 1}</span>
         <span class="channel-assignment">{$i18n.t(channelNames[channel])}</span>
+        {@render auxName(channel)}
         <ChannelBar {channel} />
       {/each}
       <div class="rssi-group">
@@ -176,9 +217,16 @@
           }
         >
           {#each rssiOptions.slice(0, FC.RC.active_channels - 3) as rssiOpt (rssiOpt.value)}
-            <option value={rssiOpt.value}>{$i18n.t(rssiOpt.text)}</option>
+            <option value={rssiOpt.value}
+              >{withAuxName(
+                $i18n.t(rssiOpt.text),
+                FC.AUX_NAMES,
+                rssiOpt.value - PRIMARY_CHANNEL_COUNT - 1,
+              )}</option
+            >
           {/each}
         </select>
+        {#if hasAuxNames}<span></span>{/if}
         <Meter
           leftLabel={FC.ANALOG.rssi}
           value={rssiPercent}
@@ -197,6 +245,28 @@
     row-gap: 8px;
     align-items: center;
     padding: 4px;
+
+    &.named {
+      grid-template-columns: auto auto auto 1fr;
+    }
+  }
+
+  .name-header {
+    grid-column: 3 / -1;
+    display: flex;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--color-text-soft);
+  }
+
+  .aux-name {
+    width: 120px;
+    height: 1.5rem;
+    padding: 0 6px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border-soft);
+    background-color: var(--color-input-bg);
+    color: inherit;
   }
 
   .channel-index {
@@ -228,6 +298,21 @@
   }
 
   @media only screen and (max-width: 480px) {
+    /* Leaves the bars enough room for both of their labels */
+    .named {
+      column-gap: 8px;
+
+      select {
+        width: 100px;
+        min-width: 0;
+      }
+
+      .aux-name {
+        width: 110px;
+        height: 32px;
+      }
+    }
+
     .channel-assignment {
       height: 32px;
       line-height: 32px;

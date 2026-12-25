@@ -444,7 +444,7 @@
     display: grid;
     /* The range column sizes to its two NumberInputs (which never shrink) so
        they can't overflow leftwards underneath the slider's end handle. */
-    grid-template-columns: 120px 200px minmax(200px, 1fr) max-content;
+    grid-template-columns: 120px 275px minmax(200px, 1fr) max-content;
     grid-template-areas:
       "mode ena-select   ena-slider  ena-range"
       "mode ch-select    ch-slider   ch-range"
@@ -533,9 +533,9 @@
 
     /* Fixed width so the Enable/Value Channel rows' dropdowns line up
        regardless of the selected option's text length (e.g. "ALWAYS" vs
-       "AUX1"). */
+       "AUX13 (Rate profile)", which has to fit). */
     :global(select) {
-      width: 100px;
+      width: 175px;
     }
   }
 

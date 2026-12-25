@@ -98,7 +98,8 @@
 
   .channel-info {
     flex: none;
-    width: 110px;
+    /* Fits "AUX 13 (Rate profile)", a name of the full length */
+    width: 175px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -143,6 +144,16 @@
       &:hover {
         color: var(--color-text);
       }
+    }
+  }
+
+  @media only screen and (max-width: 480px) {
+    .row {
+      flex-wrap: wrap;
+    }
+
+    .slider {
+      flex-basis: 100%;
     }
   }
 </style>

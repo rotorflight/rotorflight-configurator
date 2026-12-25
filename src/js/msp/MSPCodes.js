@@ -246,4 +246,7 @@ export const MSPCodes = {
     // SRXL2 ESC settings (firmware #537): telemetry interval, motor 2 channel.
     MSP2_GET_SRXL2_ESC_CONFIG:          0x5F16,
     MSP2_SET_SRXL2_ESC_CONFIG:          0x5F17,
+    // AUX channel names (aux_names.js). 0x5F18-0x5F19 are claimed by an open PR.
+    MSP2_GET_AUX_CHANNEL_NAMES:         0x5F1A,
+    MSP2_SET_AUX_CHANNEL_NAME:          0x5F1B,
 };

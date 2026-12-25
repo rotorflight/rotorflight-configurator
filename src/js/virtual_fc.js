@@ -2,6 +2,11 @@ import semver from "semver";
 
 import { Beepers } from "@/js/Beepers.js";
 import {
+  AUX_NAME_LENGTH,
+  cleanAuxName,
+  encodeAuxNames,
+} from "@/js/aux_names.js";
+import {
   API_VERSION_12_9,
   API_VERSION_12_10,
   CONFIGURATOR,
@@ -42,6 +47,7 @@ const RPM_FILTER_NOTCH_COUNT = 16;
 const RPM_FILTER_BANK_COUNT = 16; // API < 12.8
 const CONTROL_CHANNEL_COUNT = 5;
 const RC_CHANNEL_COUNT = 16; // CRSF
+const MAX_AUX_CHANNEL_COUNT = 13;
 const TELEM_SENSOR_SLOT_COUNT = 40;
 const ARMING_DISABLE_FLAGS_COUNT = 27;
 const ARMING_DISABLED_MSP = 1 << 16;
@@ -552,6 +558,10 @@ function encodeSrxl2EscConfig() {
   return Uint8Array.from(buffer);
 }
 
+// MSP2_GET/SET_AUX_CHANNEL_NAMES (firmware pg/aux_name.c): empty by default. A
+// save is kept so the tabs read it back.
+const virtualAuxNames = new Array(MAX_AUX_CHANNEL_COUNT).fill("");
+
 // MSP2_GET_FBUS_SENSORS: count, then per sensor physical ID, source,
 // forwarded, packet count, name and app IDs.
 function encodeFbusSensors() {
@@ -867,6 +877,30 @@ export function handleVirtualMessage(code, data) {
           bytes[3] >= 2 && bytes[3] <= 32 ? bytes[3] : 0;
       }
       break;
+
+    // Older firmware has no names and answers with an empty payload
+    case MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES:
+      return decodedReply(
+        code,
+        semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_10)
+          ? encodeAuxNames(virtualAuxNames)
+          : new Uint8Array(0),
+      );
+
+    // Refused as setAuxChannelName() in pg/aux_name.c does
+    case MSPCodes.MSP2_SET_AUX_CHANNEL_NAME: {
+      const [aux, ...chars] = bytes;
+      const name = String.fromCharCode(...chars);
+      if (
+        aux < virtualAuxNames.length &&
+        chars.length <= AUX_NAME_LENGTH &&
+        /^[\x20-\x7E]*$/.test(name) &&
+        !name.includes("#")
+      ) {
+        virtualAuxNames[aux] = cleanAuxName(name);
+      }
+      break;
+    }
 
     case MSPCodes.MSP_SET_ESC_PARAMETERS:
       if (virtualEscManufacturerId && data) {

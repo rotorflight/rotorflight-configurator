@@ -44,6 +44,7 @@ class FlightController {
   MIXER_INPUTS = $state();
   MIXER_OVERRIDE = $state();
   MIXER_RULES = $state();
+  AUX_NAMES = $state();
   MODE_RANGES = $state();
   MODE_RANGES_EXTRA = $state();
   MOTOR_CONFIG = $state();
@@ -327,6 +328,9 @@ class FlightController {
     this.AUX_CONFIG =               [];
     this.AUX_CONFIG_IDS =           [];
 
+    // MSP2_GET_AUX_CHANNEL_NAMES: one name per AUX channel, "" for none.
+    // Null until read, and on firmware without the message.
+    this.AUX_NAMES =                null;
     this.MODE_RANGES =              [];
     this.MODE_RANGES_EXTRA =        [];
     this.ADJUSTMENT_RANGES =        [];

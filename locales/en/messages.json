@@ -4663,6 +4663,15 @@
     "receiverBars": {
         "message": "Channel Assignment"
     },
+    "receiverAuxName": {
+        "message": "Name"
+    },
+    "receiverAuxNameHelp": {
+        "message": "What each AUX channel is used for, such as Arm or Rescue. Up to 12 characters. The flight controller stores the names, and the other tabs show them next to the channel. They don't change how anything works."
+    },
+    "receiverAuxNamePlaceholder": {
+        "message": "Unnamed"
+    },
     "receiverChannelOrder": {
         "message": "Apply Preset"
     },

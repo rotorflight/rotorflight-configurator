@@ -16,6 +16,7 @@
     getModeOrder,
   } from "@/js/FlightMode.js";
   import { AUTO_CHANNEL, channelFromFc } from "@/js/aux_channel.js";
+  import { withAuxName } from "@/js/aux_names.js";
   import { config } from "@/js/config.svelte.ts";
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
   import { FC } from "@/js/fc.svelte.js";
@@ -149,7 +150,7 @@
     { value: AUTO_CHANNEL, label: $i18n.t("auxiliaryAutoChannelSelect") },
     ...Array.from({ length: auxChannelCount }, (_, i) => ({
       value: i,
-      label: `AUX ${i + 1}`,
+      label: withAuxName(`AUX ${i + 1}`, FC.AUX_NAMES, i),
     })),
   ]);
 
@@ -270,6 +271,7 @@
     await MSP.promise(MSPCodes.MSP_BOXIDS);
     await MSP.promise(MSPCodes.MSP_BOXNAMES);
     await MSP.promise(MSPCodes.MSP_RSSI_CONFIG);
+    await MSP.promise(MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES);
     await MSP.promise(MSPCodes.MSP_MODE_RANGES);
     await MSP.promise(MSPCodes.MSP_MODE_RANGES_EXTRA);
     await MSP.promise(MSPCodes.MSP_SERIAL_CONFIG);

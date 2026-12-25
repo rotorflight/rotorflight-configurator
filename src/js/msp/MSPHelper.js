@@ -1,5 +1,6 @@
 import semver from "semver";
 
+import { decodeAuxNames, encodeAuxName } from "@/js/aux_names.js";
 import {
     API_VERSION_12_7,
     API_VERSION_12_8,
@@ -655,6 +656,15 @@ MspHelper.prototype.process_data = function(dataHandler) {
 
             case MSPCodes.MSP2_SET_SRXL2_ESC_CONFIG: {
                 console.log('SRXL2 ESC config saved');
+                break;
+            }
+
+            case MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES: {
+                FC.AUX_NAMES = decodeAuxNames(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+                break;
+            }
+
+            case MSPCodes.MSP2_SET_AUX_CHANNEL_NAME: {
                 break;
             }
 
@@ -3064,6 +3074,17 @@ MspHelper.prototype.sendMixerOverrides = function(onCompleteCallback)
     }
 
     send_next();
+};
+
+// Sends every AUX channel name that differs from `initial`, an earlier copy of
+// FC.AUX_NAMES. Does nothing on firmware without names.
+MspHelper.prototype.sendAuxNames = async function(initial)
+{
+    for (let aux = 0; aux < (FC.AUX_NAMES?.length ?? 0); aux++) {
+        if (FC.AUX_NAMES[aux] !== initial?.[aux]) {
+            await MSP.promise(MSPCodes.MSP2_SET_AUX_CHANNEL_NAME, encodeAuxName(aux, FC.AUX_NAMES[aux]));
+        }
+    }
 };
 
 MspHelper.prototype.sendModeRange = function(modeRangeIndex, onCompleteCallback)
