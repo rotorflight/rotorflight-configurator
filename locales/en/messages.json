@@ -7594,6 +7594,10 @@
         "message": "Angle",
         "description": "One of the modes in Color Mode in Led Strip"
     },
+    "ledStripModeColorsModeRescue": {
+        "message": "Rescue",
+        "description": "One of the modes in Color Mode in Led Strip"
+    },
     "ledStripModeColorsModeMag": {
         "message": "Mag",
         "description": "One of the modes in Color Mode in Led Strip"
