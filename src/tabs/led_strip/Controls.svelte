@@ -5,7 +5,13 @@
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
 
-  import { BASE_FUNCS, FUNCTION_COLORS, FUNCTION_LABELS } from "./constants.js";
+  import {
+    AUX_CHANNEL_OPTIONS,
+    BASE_FUNCS,
+    FUNCTION_COLORS,
+    FUNCTION_LABELS,
+    LED_AUX_CHANNEL,
+  } from "./constants.js";
   import {
     applyFunction,
     clearAll,
@@ -24,24 +30,6 @@
     isVtxActive,
     isWarningActive,
   } from "./util.js";
-
-  const AUX_MODE = 7;
-  const AUX_DIR = 0;
-
-  const AUX_CHANNEL_OPTIONS = [
-    "controlAxisRoll",
-    "controlAxisPitch",
-    "controlAxisYaw",
-    "controlAxisThrottle",
-    "controlAxisAux1",
-    "controlAxisAux2",
-    "controlAxisAux3",
-    "controlAxisAux4",
-    "controlAxisAux5",
-    "controlAxisAux6",
-    "controlAxisAux7",
-    "controlAxisAux8",
-  ];
 
   const DIRECTION_BUTTONS = [
     { letter: "n", label: "ledStripDirN" },
@@ -62,14 +50,14 @@
 
   let auxChannel = $derived.by(() => {
     const mc = FC.LED_MODE_COLORS.find(
-      (m) => m.mode === AUX_MODE && m.direction === AUX_DIR,
+      (m) => m.mode === LED_AUX_CHANNEL && m.direction === 0,
     );
     return mc ? mc.color : 0;
   });
 
   function setAuxChannel(value) {
     const mc = FC.LED_MODE_COLORS.find(
-      (m) => m.mode === AUX_MODE && m.direction === AUX_DIR,
+      (m) => m.mode === LED_AUX_CHANNEL && m.direction === 0,
     );
     if (mc) mc.color = Number(value);
   }
