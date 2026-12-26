@@ -3027,6 +3027,9 @@
     "dfu_device_flash_info": {
         "message": "Detected device with total flash size $1 KiB"
     },
+    "dfuImageOutsideFlash": {
+        "message": "Not flashed: this file has data outside the chip's flash."
+    },
     "dfu_error_image_size": {
         "message": "<span class=\"message-negative\">Error</span>: Supplied image is larger then flash available on the chip! Image: $1 KiB, limit = $2 KiB"
     },
@@ -11428,6 +11431,30 @@
     },
     "firmwareFlasherLocalWillCombineConfig": {
         "message": "Will combine with {{target}}'s default config at flash time."
+    },
+    "firmwareFlasherOwnFileHasConfig": {
+        "message": "This file already contains the board config of {{found}}. It is flashed as it is, with no other config added."
+    },
+    "firmwareFlasherOwnFileConfigUnnamed": {
+        "message": "This file already contains a board config, but the config doesn't name its board. It is flashed as it is; make sure it is the right one."
+    },
+    "firmwareFlasherOwnFileOtherBoard": {
+        "message": "This file contains the board config of {{found}}, but {{target}} is selected. Select the matching board, or load a file without a config."
+    },
+    "firmwareFlasherOwnFileConfigTwice": {
+        "message": "This file already contains a board config, so {{file}} can't be combined with it. Load a file without a config."
+    },
+    "firmwareFlasherOwnFileWrongChip": {
+        "message": "This file is built for {{found}}, but {{target}} has an {{mcu}}. Load the file for {{mcu}}, or select the right board."
+    },
+    "firmwareFlasherOwnFileChipUnknown": {
+        "message": "Can't tell whether this file is built for the chip on {{target}}. Make sure it is before you flash it."
+    },
+    "firmwareFlasherOwnFileStopped": {
+        "message": "Not flashed: this file does not fit the selected board."
+    },
+    "firmwareFlasherOwnFileGap": {
+        "message": "This file has a gap before address {{address}}, so parts of the firmware may be missing. If you didn't build it that way, download or build it again."
     },
     "firmwareFlasherBoardWillCombineConfig": {
         "message": "{{target}} selected -- its default config will be combined at flash time."

@@ -44,6 +44,7 @@
 
   import DfuPermissionPrompt from "./DfuPermissionPrompt.svelte";
   import LegacyFirmwareFlasher from "./LegacyFirmwareFlasher.svelte";
+  import { checkOwnFirmware, inspectFirmware } from "./own_firmware.js";
   import {
     FLASH_MESSAGE_TYPES,
     flashState,
@@ -137,7 +138,7 @@
 
   let localFirmwareLoaded = $state(false);
   let intelHex;
-  let parsedHex = $state(null);
+  let parsedHex = $state.raw(null);
   let unifiedTarget = $state({});
   let isConfigLocal = $state(false);
   let boardDetectionInProgress = $state(false);
@@ -197,6 +198,23 @@
           mcu: customTargetMcu(selectedBoard),
         })
       : selectedBoard,
+  );
+
+  // What there is to say about the user's own .hex on the selected board.
+  let ownFirmwareCheck = $derived(
+    parsedHex?.own
+      ? checkOwnFirmware(parsedHex.own, {
+          target: selectedBoard,
+          label: selectedBoardLabel,
+          published: boardsLoading || !!unifiedConfigs[selectedBoard],
+          mcu: bareBoard,
+          knownMcus: Object.keys(releases),
+          configFile:
+            isConfigLocal || customConfigStatus === "ready"
+              ? unifiedTarget.fileName
+              : null,
+        })
+      : { notes: [], stop: null },
   );
 
   // Whether the user has actually done something on this step, rather than
@@ -1193,14 +1211,18 @@
     });
     if (!file) return;
 
-    if (file.name.endsWith(".hex")) {
+    if (file.name.toLowerCase().endsWith(".hex")) {
       intelHex = file.content;
       parsedHex = await parseHex(intelHex);
 
       if (parsedHex) {
         localFirmwareLoaded = true;
+        parsedHex.own = inspectFirmware(parsedHex);
+        // The file's own config stays the only one.
+        parsedHex.configInserted = !!parsedHex.own.config;
         flashingMessageLocal();
       } else {
+        localFirmwareLoaded = false;
         setFlashingMessage(
           $i18n.t("firmwareFlasherHexCorrupted"),
           FLASH_MESSAGE_TYPES.INVALID,
@@ -1595,6 +1617,13 @@
     if (!parsedHex) {
       flashState.message = $i18n.t("firmwareFlasherFirmwareNotLoaded");
       flashState.messageType = FLASH_MESSAGE_TYPES.NEUTRAL;
+      return;
+    }
+    if (ownFirmwareCheck.stop) {
+      setFlashingMessage(
+        $i18n.t("firmwareFlasherOwnFileStopped"),
+        FLASH_MESSAGE_TYPES.INVALID,
+      );
       return;
     }
 
@@ -2130,7 +2159,7 @@
               {#if selectedBoardValid}
                 <p class="detect-fallback-notice ok">
                   <em class="fas fa-check"></em>
-                  {#if unifiedTarget.config}
+                  {#if unifiedTarget.config && !parsedHex?.own?.config}
                     {$i18n.t("firmwareFlasherBoardWillCombineConfig", {
                       target: selectedBoard,
                     })}
@@ -2341,7 +2370,7 @@
         {#if showManualBoardSelect && selectedBoardValid}
           <p class="detect-fallback-notice ok">
             <em class="fas fa-check"></em>
-            {#if unifiedTarget.config}
+            {#if unifiedTarget.config && !parsedHex?.own?.config}
               {$i18n.t("firmwareFlasherBoardWillCombineConfig", {
                 target: selectedBoardLabel,
               })}
@@ -2355,7 +2384,7 @@
 
         <!-- A Custom MCU on its own flashes with no pins/timers/DMA set up
            at all -- say so, and offer to read them off the board first. -->
-        {#if showManualBoardSelect && customBoard && !unifiedTarget.config}
+        {#if showManualBoardSelect && customBoard && !unifiedTarget.config && !parsedHex?.own?.config}
           <p class="detect-fallback-notice">
             {$i18n.t("firmwareFlasherCustomBoardNoConfig", {
               mcu: customBoard.mcu,
@@ -2499,7 +2528,7 @@
               {$i18n.t("firmwareFlasherGoSelectBoard")}
             </button>
           </p>
-        {:else if localFirmwareLoaded && unifiedTarget.config}
+        {:else if localFirmwareLoaded && unifiedTarget.config && !parsedHex?.own?.config && !ownFirmwareCheck.stop}
           <p class="detect-fallback-notice ok">
             <em class="fas fa-check"></em>
             {$i18n.t("firmwareFlasherLocalWillCombineConfig", {
@@ -2507,6 +2536,16 @@
             })}
           </p>
         {/if}
+        {#each ownFirmwareCheck.notes as note (note.key)}
+          <p
+            class="detect-fallback-notice"
+            class:ok={note.ok}
+            class:stop={note === ownFirmwareCheck.stop}
+          >
+            {#if note.ok}<em class="fas fa-check"></em>{/if}
+            {$i18n.t(note.key, note.values)}
+          </p>
+        {/each}
 
         <div class="step-nav">
           <button class="btn" onclick={onWizardBack}>
@@ -2514,7 +2553,7 @@
           </button>
           <button
             class="btn primary"
-            disabled={!flashState.flashingEnabled}
+            disabled={!flashState.flashingEnabled || !!ownFirmwareCheck.stop}
             onclick={onWizardNext}
           >
             {$i18n.t("firmwareFlasherWizardNext")}
@@ -3120,6 +3159,12 @@
       align-items: center;
       gap: 6px;
       color: var(--color-valid, #00d000);
+      font-style: normal;
+      font-weight: 600;
+    }
+
+    &.stop {
+      color: var(--color-danger);
       font-style: normal;
       font-weight: 600;
     }

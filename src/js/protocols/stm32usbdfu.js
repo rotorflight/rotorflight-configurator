@@ -924,6 +924,14 @@ STM32DFU_protocol.prototype.verify_flash = function (first_array, second_array) 
     return true;
 };
 
+// Whether every part of the image lies in the flash the bootloader reports.
+STM32DFU_protocol.prototype.fitsFlashLayout = function () {
+    const { start_address, total_size } = this.flash_layout;
+
+    return this.hex.data.every((block) =>
+        block.address >= start_address && block.address + block.bytes <= start_address + total_size);
+};
+
 STM32DFU_protocol.prototype.upload_procedure = function (step) {
     var self = this;
 
@@ -943,7 +951,12 @@ STM32DFU_protocol.prototype.upload_procedure = function (step) {
 
                         GUI.log(i18n.getMessage('dfu_device_flash_info', (self.flash_layout.total_size / 1024).toString()));
 
-                        if (self.hex.bytes_total > self.available_flash_size) {
+                        if (!self.fitsFlashLayout()) {
+                            const message = i18n.getMessage('dfuImageOutsideFlash');
+                            GUI.log(message);
+                            TABS.firmware_flasher.flashingMessage(message, TABS.firmware_flasher.FLASH_MESSAGE_TYPES.INVALID);
+                            self.cleanup();
+                        } else if (self.hex.bytes_total > self.available_flash_size) {
                             GUI.log(i18n.getMessage('dfu_error_image_size',
                                 [(self.hex.bytes_total / 1024.0).toFixed(1),
                                 (self.available_flash_size / 1024.0).toFixed(1)]));
