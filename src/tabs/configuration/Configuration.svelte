@@ -621,7 +621,8 @@
   .feature-info {
     display: flex;
     flex-direction: column;
-    flex-grow: 1;
+    /* Keeps the free width outside the label, see Field.svelte. */
+    margin-right: auto;
     min-width: 0;
   }
 
