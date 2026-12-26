@@ -92,9 +92,11 @@
     min-height: 34px;
   }
 
+  /* The auto margin keeps the free width outside the label: a click there
+     must not operate the control. */
   label {
     display: flex;
-    flex-grow: 1;
+    margin-right: auto;
     align-items: center;
     align-self: stretch;
   }
