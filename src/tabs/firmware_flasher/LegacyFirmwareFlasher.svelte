@@ -378,6 +378,12 @@
             .catch((err) => {
               console.log("Failed to look up the target config's commit", err);
             });
+          // Another board may have been selected while GitHub was asked. Its
+          // own load goes on; without a board nothing else ends the loading.
+          if (selectedBoard !== target) {
+            if (selectedBoard === "0") versionsLoading = false;
+            return;
+          }
           cfg = injectDefaultDesign(cfg, "BTFL");
           cfg = injectTargetInfo(
             cfg,
