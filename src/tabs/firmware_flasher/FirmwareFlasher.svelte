@@ -8,7 +8,7 @@
   import StepIndicator from "@/components/StepIndicator.svelte";
   import Switch from "@/components/Switch.svelte";
 
-  import { ConfigInserter } from "@/js/ConfigInserter.js";
+  import { ConfigInserter, copyFirmware } from "@/js/ConfigInserter.js";
   import { FirmwareCache } from "@/js/FirmwareCache.js";
   import { downloadFirmware } from "@/js/FirmwareDownload.js";
   import * as github from "@/js/GitHubApi.js";
@@ -142,6 +142,18 @@
   let isConfigLocal = $state(false);
   let boardDetectionInProgress = $state(false);
   let loadingRemote = $state(false);
+
+  // Releases, config and firmware arrive over the network, and by then the
+  // user may have picked something else. Every new choice takes a new number;
+  // an answer that belongs to an older one is dropped.
+  let releaseRequest = 0;
+  let boardRequest = 0;
+  let firmwareRequest = 0;
+
+  function dropPendingFirmware() {
+    firmwareRequest++;
+    loadingRemote = false;
+  }
 
   // Detection's outcome, surfaced inline instead of only in GUI.log (which a
   // first-time user has no reason to be watching). null/"detecting" keep the
@@ -500,6 +512,8 @@
     clearCustomBoard();
     manualSelectionShown = false;
     clearBufferedFirmware();
+    boardRequest++;
+    versionsLoading = false;
     selectedBoard = "0";
     bareBoard = undefined;
     selectedVersion = "0";
@@ -620,6 +634,9 @@
   });
 
   onDestroy(() => {
+    dropPendingFirmware();
+    boardRequest++;
+    releaseRequest++;
     window.removeEventListener("beforeunload", warnBeforeUnload);
     pendingExit = null;
     portPickerElement()?.removeEventListener("change", onPortChange);
@@ -680,7 +697,11 @@
   function onKeypress(e) {
     // Flash is step 5, not necessarily the last step -- Restore (step 6)
     // follows it, but Enter shouldn't trigger anything there.
-    if (wizardStep === 5 && (e.which === 13 || e.key === "Enter")) {
+    if (
+      wizardStep === 5 &&
+      flashState.flashingEnabled &&
+      (e.which === 13 || e.key === "Enter")
+    ) {
       onClickFlash();
     }
   }
@@ -692,9 +713,11 @@
     unifiedConfigs = {};
     boardsLoading = true;
     releasesLoading = true;
+    const request = ++releaseRequest;
     releaseChecker.loadReleaseData((releaseData) => {
+      if (request !== releaseRequest) return;
       releasesLoading = false;
-      onReleaseData(releaseData ?? [], BUILD_TYPES[index].level);
+      onReleaseData(releaseData ?? [], BUILD_TYPES[index].level, request);
     }, force);
   }
 
@@ -707,12 +730,17 @@
 
   function reloadReleasesKeepingBoard(force = false) {
     restoreBoardAfterReload = selectedBoard !== "0" ? selectedBoard : null;
+    boardRequest++;
+    // The board's versions are listed again once the releases are in.
+    versionsLoading = selectedBoard !== "0";
+    dropOnlineFirmware();
     firmwareVersionEntries = [];
     selectedVersion = "0";
     loadBuildType(buildTypeIndex, force);
   }
 
   function onBuildTypeChange(index) {
+    if (GUI.connect_lock) return;
     buildTypeIndex = Number(index);
     reloadReleasesKeepingBoard();
   }
@@ -722,7 +750,8 @@
     reloadReleasesKeepingBoard(true);
   }
 
-  async function onReleaseData(releaseData, buildLevel) {
+  async function onReleaseData(releaseData, buildLevel, request) {
+    if (request !== releaseRequest) return;
     const builds = processBoardOptions(
       releaseData,
       buildLevel,
@@ -731,10 +760,11 @@
     );
 
     if (hasUnifiedTargetBuild(builds)) {
-      await loadUnifiedBuilds(builds);
+      await loadUnifiedBuilds(builds, request);
     } else {
       releases = builds;
       boardsLoading = false;
+      versionsLoading = false;
     }
   }
 
@@ -750,7 +780,7 @@
     return unifiedSourceCache;
   }
 
-  async function loadUnifiedBuilds(builds) {
+  async function loadUnifiedBuilds(builds, request) {
     const expirationPeriod = 3600 * 2;
     const now = Math.floor(Date.now() / 1000);
 
@@ -790,8 +820,10 @@
       }
     }
 
+    if (request !== releaseRequest) return;
     if (!supportedTargets || !legacyTargets) {
       boardsLoading = false;
+      versionsLoading = false;
       return;
     }
 
@@ -811,9 +843,13 @@
     const restoreBoard = restoreBoardAfterReload;
     restoreBoardAfterReload = null;
     if (restoreBoard && selectedBoard === restoreBoard) {
+      // A backup may be running by now, and onBoardChange() won't do anything.
+      if (GUI.connect_lock) versionsLoading = false;
       await restoreBoardAfterReleaseReload(restoreBoard);
       return;
     }
+    // The board was given up during the reload.
+    if (selectedBoard === "0") versionsLoading = false;
 
     // This is two sequential GitHub API calls on a cache miss, kicked off
     // from onMount() -- easily still in flight well after the user has
@@ -824,7 +860,7 @@
     // late and stomp everything the user already did in the meantime -- see
     // onBoardChange()'s own "please load firmware file" reset. Only worth
     // doing if nothing has been loaded/picked yet.
-    if (parsedHex || selectedBoard !== "0") return;
+    if (parsedHex || isConfigLocal || selectedBoard !== "0") return;
 
     let initialBoard;
     if (config.rememberLastSelectedBoard) {
@@ -882,6 +918,7 @@
   }
 
   function clearBufferedFirmware() {
+    dropPendingFirmware();
     isConfigLocal = false;
     unifiedTarget = {};
     intelHex = undefined;
@@ -889,10 +926,25 @@
     localFirmwareLoaded = false;
   }
 
+  function dropOnlineFirmware() {
+    dropPendingFirmware();
+    if (localFirmwareLoaded) return;
+    intelHex = undefined;
+    parsedHex = null;
+    releaseInfoVisible = false;
+    setFlashingEnabled(false);
+    setFlashingMessage(
+      $i18n.t("firmwareFlasherLoadFirmwareFile"),
+      FLASH_MESSAGE_TYPES.NEUTRAL,
+    );
+  }
+
   async function onBoardChange(target) {
     if (GUI.connect_lock && !boardDetectionInProgress) return;
 
-    if (selectedBoard !== target && isConfigLocal) {
+    // The previous config must not linger while the new one loads. A Custom
+    // (MCU) board has none to load, and keeps the one loaded by hand.
+    if (selectedBoard !== target || !customTargetMcu(target)) {
       isConfigLocal = false;
       unifiedTarget = {};
     }
@@ -907,16 +959,20 @@
       $i18n.t("firmwareFlasherLoadFirmwareFile"),
       FLASH_MESSAGE_TYPES.NEUTRAL,
     );
+    const request = ++boardRequest;
+    dropOnlineFirmware();
     setFlashProgress(0);
     releaseInfoVisible = false;
 
-    if (!localFirmwareLoaded) setFlashingEnabled(false);
+    // showVersions() enables it again for a local file.
+    setFlashingEnabled(false);
     clearCustomBoard();
 
     if (target === "0") {
       clearBufferedFirmware();
       firmwareVersionEntries = [];
       selectedVersion = "0";
+      versionsLoading = false;
       return;
     }
 
@@ -950,6 +1006,7 @@
       const { unifiedConfigLast } = await new Promise((resolve) =>
         chrome.storage.local.get("unifiedConfigLast", resolve),
       );
+      if (request !== boardRequest) return;
       const cacheAge = now - (unifiedConfigLast?.lastUpdate ?? 0);
       const cacheCouldApply =
         unifiedConfigLast?.targetId === targetSpec.target &&
@@ -993,6 +1050,7 @@
             err,
           );
         }
+        if (request !== boardRequest) return;
       }
 
       if (cacheIsFresh) {
@@ -1005,6 +1063,7 @@
           const res = await fetch(targetSpec.download_url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           let cfg = await res.text();
+          if (request !== boardRequest) return;
           cfg = cleanUnifiedConfigFile(cfg);
           if (!cfg) throw new Error("Invalid config");
 
@@ -1021,6 +1080,7 @@
             commit,
           );
 
+          if (request !== boardRequest) return;
           setUnifiedConfig(
             target,
             bare,
@@ -1044,6 +1104,7 @@
             ),
           );
         } catch (err) {
+          if (request !== boardRequest) return;
           console.log("Failed to fetch target config", err);
           unifiedTarget = {};
           isConfigLocal = false;
@@ -1055,6 +1116,7 @@
         }
       }
 
+      if (request !== boardRequest) return;
       populateBuilds(builds, targetSpec.manufacturer, releases[bareBoard]);
     } else {
       unifiedTarget = {};
@@ -1073,6 +1135,7 @@
       $i18n.t(key, opts),
     );
     versionsLoading = false;
+    if (localFirmwareLoaded && parsedHex) flashingMessageLocal();
 
     // Assume flashing latest, so default to it.
     if (firmwareVersionEntries.length > 0) {
@@ -1117,6 +1180,8 @@
   // cache read into a load that silently never finished, with no click to
   // point at and retry.
   function onVersionChange(value) {
+    // Only concerns online firmware, not a local file.
+    if (!localFirmwareLoaded) dropPendingFirmware();
     selectedVersion = value;
     releaseInfoVisible = false;
 
@@ -1133,9 +1198,10 @@
     }
   }
 
-  async function processHex(data, summary) {
+  async function processHex(data, summary, request) {
+    const parsed = await parseHex(data);
+    if (request !== firmwareRequest) return;
     intelHex = data;
-    const parsed = await parseHex(intelHex);
     parsedHex = parsed;
 
     if (parsed) {
@@ -1151,12 +1217,13 @@
     }
   }
 
-  async function onLoadSuccess(data, summary) {
+  async function onLoadSuccess(data, summary, request) {
+    if (request !== firmwareRequest) return;
     localFirmwareLoaded = false;
     const release =
       typeof summary === "object" ? summary : selectedVersionEntry()?.summary;
-    await processHex(data, release);
-    loadingRemote = false;
+    await processHex(data, release, request);
+    if (request === firmwareRequest) loadingRemote = false;
   }
 
   function showLoadedHex(summary) {
@@ -1187,15 +1254,22 @@
   async function onClickLoadLocal() {
     setFlashingEnabled(false);
 
+    const board = selectedBoard;
     const file = await readTextFile({
       description: "Firmware/Target",
       extensions: [".hex", ".config"],
     });
-    if (!file) return;
+    if (!file || board !== selectedBoard) return;
+    dropPendingFirmware();
+    const request = firmwareRequest;
+    parsedHex = null;
+    releaseInfoVisible = false;
 
     if (file.name.endsWith(".hex")) {
       intelHex = file.content;
-      parsedHex = await parseHex(intelHex);
+      const parsed = await parseHex(intelHex);
+      if (request !== firmwareRequest) return;
+      parsedHex = parsed;
 
       if (parsedHex) {
         localFirmwareLoaded = true;
@@ -1233,7 +1307,7 @@
       );
     }
     if (isConfigLocal && parsedHex && !localFirmwareLoaded) {
-      setFlashingEnabled(true);
+      setFlashingEnabled(!versionsLoading);
       setFlashingMessage(
         $i18n.t("firmwareFlasherFirmwareLocalLoaded", {
           1: parsedHex.bytes_total,
@@ -1242,7 +1316,7 @@
       );
     }
     if (localFirmwareLoaded) {
-      setFlashingEnabled(true);
+      setFlashingEnabled(!versionsLoading);
       setFlashingMessage(
         $i18n.t("firmwareFlasherFirmwareLocalLoaded", {
           1: parsedHex.bytes_total,
@@ -1287,8 +1361,12 @@
   }
 
   async function loadRemoteFirmware(summary) {
+    dropPendingFirmware();
+    const request = firmwareRequest;
     setFlashingEnabled(false);
     localFirmwareLoaded = false;
+    intelHex = undefined;
+    parsedHex = null;
 
     if (!summary) {
       setFlashingMessage(
@@ -1298,10 +1376,16 @@
       return;
     }
 
+    releaseInfoVisible = false;
+    setFlashingMessage(
+      $i18n.t("firmwareFlasherButtonDownloading"),
+      FLASH_MESSAGE_TYPES.NEUTRAL,
+    );
     if (FirmwareCache.has(summary)) {
       const cached = await getCachedFirmware(summary);
+      if (request !== firmwareRequest) return;
       if (cached) {
-        onLoadSuccess(cached.hexdata, summary);
+        onLoadSuccess(cached.hexdata, summary, request);
         return;
       }
       // Timed out -- fall through to downloading fresh below rather than
@@ -1310,14 +1394,11 @@
     }
 
     loadingRemote = true;
-    setFlashingMessage(
-      $i18n.t("firmwareFlasherButtonDownloading"),
-      FLASH_MESSAGE_TYPES.NEUTRAL,
-    );
     try {
       const data = await downloadFirmware(summary.url);
-      await onLoadSuccess(data, summary);
+      await onLoadSuccess(data, summary, request);
     } catch (err) {
+      if (request !== firmwareRequest) return;
       console.log("Failed to download firmware", err);
       loadingRemote = false;
       setFlashingMessage(
@@ -1555,17 +1636,20 @@
 
   function proceedToFlash(backupText, backupPort) {
     try {
+      // The config goes into a copy. The loaded file stays as it is, so the
+      // next board flashed from it gets its own config.
+      const firmware = copyFirmware(parsedHex);
       if (unifiedTarget.config && !parsedHex.configInserted) {
         const configInserter = new ConfigInserter();
-        if (configInserter.insertConfig(parsedHex, unifiedTarget.config)) {
-          parsedHex.configInserted = true;
+        if (configInserter.insertConfig(firmware, unifiedTarget.config)) {
+          firmware.configInserted = true;
         } else {
           console.log("Firmware does not support custom defaults.");
           unifiedTarget = {};
         }
       }
 
-      flashFirmware(parsedHex, backupText, backupPort);
+      flashFirmware(firmware, backupText, backupPort);
       GUI.saveDefaultTab("status");
     } catch (e) {
       console.error("Flashing failed", e);
@@ -1722,8 +1806,12 @@
     if (!customAvailable) {
       detectStatus = targetAvailable ? "found" : "notFound";
     }
-    selectedBoard = selected;
+    // Another board may be connected by now, even one with the same MCU.
+    isConfigLocal = false;
+    unifiedTarget = {};
     await onBoardChange(selected);
+    // Reset in the meantime, so the connection is not this detection's to close.
+    if (!boardDetectionInProgress) return;
 
     if (customAvailable) {
       customBoard = {
@@ -1866,7 +1954,7 @@
       // firmware by itself (onVersionChange()'s cache auto-load is a separate,
       // not-yet-settled async chain at this point), so hardcoding `true` here
       // let Next on step 3 go through with nothing actually loaded.
-      setFlashingEnabled(!!parsedHex);
+      setFlashingEnabled(!!parsedHex && !versionsLoading);
       boardDetectionInProgress = false;
       GUI.connect_lock = false;
     }
@@ -2106,6 +2194,8 @@
                     showAdvancedOpts ||
                     BUILD_TYPES[i].level < FEATURE_BRANCH_LEVEL,
                 )}
+                disabled={boardDetectionInProgress ||
+                  customConfigStatus === "reading"}
                 onchange={(e) => onBuildTypeChange(e.target.value)}
               />
               <span class="default_btn detect_btn">
@@ -2468,7 +2558,7 @@
           </button>
           <button
             class="btn"
-            disabled={loadingRemote}
+            disabled={loadingRemote || versionsLoading}
             onclick={onClickLoadLocal}
           >
             <span class="label-full"

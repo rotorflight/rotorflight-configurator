@@ -84,6 +84,12 @@ function generateData(firmware, input, startAddress) {
     firmware.bytes_total += input.length;
 }
 
+// insertConfig() changes the firmware it is given: it adds blocks to it, and
+// leaves the ones already there alone. Give it a copy to keep the original.
+export function copyFirmware(firmware) {
+    return { ...firmware, data: [...firmware.data] };
+}
+
 const CONFIG_LABEL = `Custom defaults inserted in`;
 
 ConfigInserter.prototype.insertConfig = function (firmware, input) {
