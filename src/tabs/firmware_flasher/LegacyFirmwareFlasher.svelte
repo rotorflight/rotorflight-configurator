@@ -79,6 +79,9 @@
   let bareBoard = $state(undefined);
 
   let selectedBoard = $state("0");
+  // The last selected published board. Those only work with their default
+  // config, which holds the pins.
+  let publishedBoard = $state(null);
   let boardsLoading = $state(true);
   let selectedVersion = $state("0");
   let versionsLoading = $state(false);
@@ -306,16 +309,16 @@
   async function onBoardChange(target) {
     if (GUI.connect_lock && !boardDetectionInProgress) return;
 
-    if (selectedBoard !== target && isConfigLocal) {
-      isConfigLocal = false;
-      unifiedTarget = {};
-    }
+    // The previous config must not linger while the new one loads.
+    isConfigLocal = false;
+    unifiedTarget = {};
 
     if (config.rememberLastSelectedBoard) {
       config.selectedBoard = target;
     }
     selectedBoard = target;
     bareBoard = undefined;
+    if (unifiedConfigs[target]) publishedBoard = target;
 
     setFlashingMessage(
       $i18n.t("firmwareFlasherLoadFirmwareFile"),
@@ -363,17 +366,24 @@
           const bare = grabBuildNameFromConfig(cfg);
           bareBoard = bare;
 
-          const commit = targetSpec.supported
-            ? await github.getFileLastCommitInfo(
-                "rotorflight/rotorflight-targets",
-                "rotorflight",
-                targetSpec.path,
-              )
-            : await github.getFileLastCommitInfo(
-                "rotorflight/rotorflight-targets",
-                "rotorflight",
-                targetSpec.path,
-              );
+          // Only names the config's version in its header. GitHub answers 60
+          // anonymous requests an hour; running out of those must not cost
+          // the board its config.
+          const commit = await github
+            .getFileLastCommitInfo(
+              "rotorflight/rotorflight-targets",
+              "rotorflight",
+              targetSpec.path,
+            )
+            .catch((err) => {
+              console.log("Failed to look up the target config's commit", err);
+            });
+          // Another board may have been selected while GitHub was asked. Its
+          // own load goes on; without a board nothing else ends the loading.
+          if (selectedBoard !== target) {
+            if (selectedBoard === "0") versionsLoading = false;
+            return;
+          }
           cfg = injectDefaultDesign(cfg, "BTFL");
           cfg = injectTargetInfo(
             cfg,
@@ -390,20 +400,22 @@
             targetSpec.manufacturer,
             targetSpec.name,
             targetSpec.download_url,
-            commit.date,
+            commit?.date,
           );
-          await new Promise((resolve) =>
-            chrome.storage.local.set(
-              {
-                unifiedConfigLast: {
-                  unifiedTarget,
-                  targetId: targetSpec.target,
-                  lastUpdate: now,
+          if (commit) {
+            await new Promise((resolve) =>
+              chrome.storage.local.set(
+                {
+                  unifiedConfigLast: {
+                    unifiedTarget,
+                    targetId: targetSpec.target,
+                    lastUpdate: now,
+                  },
                 },
-              },
-              resolve,
-            ),
-          );
+                resolve,
+              ),
+            );
+          }
         } catch (err) {
           console.log("Failed to fetch target config", err);
           unifiedTarget = {};
@@ -412,6 +424,10 @@
             $i18n.t("firmwareFlasherFailedToLoadUnifiedConfig", {
               remote_file: targetSpec.download_url,
             }),
+          );
+          setFlashingMessage(
+            $i18n.t("firmwareFlasherNotFlashedNoConfig", { target }),
+            FLASH_MESSAGE_TYPES.INVALID,
           );
         }
       } else {
@@ -689,6 +705,20 @@
 
   function onClickFlash() {
     if (GUI.connect_lock) return;
+    // Its config is still loading, or could not be loaded.
+    if (
+      (selectedBoard === publishedBoard || unifiedConfigs[selectedBoard]) &&
+      !unifiedTarget.config &&
+      !parsedHex?.configInserted
+    ) {
+      setFlashingMessage(
+        $i18n.t("firmwareFlasherNotFlashedNoConfig", {
+          target: selectedBoard,
+        }),
+        FLASH_MESSAGE_TYPES.INVALID,
+      );
+      return;
+    }
     if (!parsedHex) {
       flashState.message = $i18n.t("firmwareFlasherFirmwareNotLoaded");
       flashState.messageType = FLASH_MESSAGE_TYPES.NEUTRAL;
@@ -702,7 +732,11 @@
           parsedHex.configInserted = true;
         } else {
           console.log("Firmware does not support custom defaults.");
-          unifiedTarget = {};
+          setFlashingMessage(
+            $i18n.t("firmwareFlasherNoRoomForBoardConfig"),
+            FLASH_MESSAGE_TYPES.INVALID,
+          );
+          return;
         }
       }
 
@@ -710,6 +744,14 @@
       GUI.saveDefaultTab("status");
     } catch (e) {
       console.log(`Flashing failed: ${e.message}`);
+      setFlashingMessage(
+        $i18n.t(
+          /Custom defaults area too small/.test(e?.message)
+            ? "firmwareFlasherConfigTooLarge"
+            : "firmwareFlasherFlashFailed",
+        ),
+        FLASH_MESSAGE_TYPES.INVALID,
+      );
     }
   }
 
