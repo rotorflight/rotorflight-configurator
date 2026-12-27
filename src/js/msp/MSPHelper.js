@@ -658,6 +658,20 @@ MspHelper.prototype.process_data = function(dataHandler) {
                 break;
             }
 
+            case MSPCodes.MSP2_GET_COLLECTIVE_CURVE: {
+                // Firmware without the message answers unsupported; the Rates
+                // tab clears the curve before it asks.
+                FC.COLLECTIVE_CURVE = data.byteLength === 9
+                    ? Array.from({ length: 9 }, () => data.read8())
+                    : null;
+                break;
+            }
+
+            case MSPCodes.MSP2_SET_COLLECTIVE_CURVE: {
+                console.log('Collective curve saved');
+                break;
+            }
+
             case MSPCodes.MSP_SET_BATTERY_PROFILE: {
                 console.log('Battery profile set');
                 break;
@@ -2356,6 +2370,13 @@ MspHelper.prototype.crunch = function(code) {
             buffer.push16(FC.SRXL2_ESC_CONFIG.throttle_rate_hz)
                   .push8(FC.SRXL2_ESC_CONFIG.telem_interval_frames)
                   .push8(FC.SRXL2_ESC_CONFIG.motor2_channel);
+            break;
+        }
+
+        case MSPCodes.MSP2_SET_COLLECTIVE_CURVE: {
+            for (const point of FC.COLLECTIVE_CURVE) {
+                buffer.push8(point);
+            }
             break;
         }
 

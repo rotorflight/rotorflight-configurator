@@ -246,4 +246,7 @@ export const MSPCodes = {
     // SRXL2 ESC settings (firmware #537): telemetry interval, motor 2 channel.
     MSP2_GET_SRXL2_ESC_CONFIG:          0x5F16,
     MSP2_SET_SRXL2_ESC_CONFIG:          0x5F17,
+    // Collective curve of the active rate profile: 9 x S8, percent.
+    MSP2_GET_COLLECTIVE_CURVE:          0x5F18,
+    MSP2_SET_COLLECTIVE_CURVE:          0x5F19,
 };

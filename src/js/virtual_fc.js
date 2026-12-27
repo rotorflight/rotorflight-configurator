@@ -132,6 +132,8 @@ let currentPidProfile = 0;
 let currentRateProfile = 0;
 let pidProfiles = [];
 let rateProfiles = [];
+// MSP2_GET/SET_COLLECTIVE_CURVE, per rate profile (firmware pg/rates.c defaults)
+let collectiveCurves = [];
 
 let virtualEscManufacturerId = null;
 
@@ -679,6 +681,7 @@ export function handleVirtualMessage(code, data) {
         src < CONTROL_RATE_PROFILE_COUNT
       ) {
         rateProfiles[dst] = clone(rateProfiles[src]);
+        collectiveCurves[dst] = [...collectiveCurves[src]];
         if (dst === currentRateProfile) {
           loadRateProfile(dst);
         }
@@ -794,6 +797,23 @@ export function handleVirtualMessage(code, data) {
 
     case MSPCodes.MSP_SET_RC_TUNING:
       storeRateProfile();
+      break;
+
+    case MSPCodes.MSP2_GET_COLLECTIVE_CURVE:
+      if (!semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_10)) break;
+      return decodedReply(
+        code,
+        Uint8Array.from(collectiveCurves[currentRateProfile], (p) => p & 0xff),
+      );
+
+    // Exactly nine signed bytes, each limited to +-100, as msp.c.
+    case MSPCodes.MSP2_SET_COLLECTIVE_CURVE:
+      if (bytes.length === 9) {
+        collectiveCurves[currentRateProfile] = Array.from(
+          Int8Array.from(bytes),
+          (p) => Math.min(Math.max(p, -100), 100),
+        );
+      }
       break;
 
     case MSPCodes.MSP_SET_BATTERY_PROFILE: {
@@ -1415,6 +1435,9 @@ export function applyVirtualConfig() {
     { length: CONTROL_RATE_PROFILE_COUNT },
     defaultRateProfile,
   );
+  collectiveCurves = Array.from({ length: CONTROL_RATE_PROFILE_COUNT }, () => [
+    -100, -75, -50, -25, 0, 25, 50, 75, 100,
+  ]);
   loadPidProfile(0);
   loadRateProfile(0);
 }

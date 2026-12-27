@@ -79,6 +79,7 @@ class FlightController {
   SERVO_OVERRIDE = $state();
   SMARTFUEL_CONFIG = $state();
   SRXL2_ESC_CONFIG = $state();
+  COLLECTIVE_CURVE = $state();
   TELEMETRY_CONFIG = $state();
   TRANSPONDER = $state();
   TUNING_SLIDERS = $state();
@@ -189,6 +190,10 @@ class FlightController {
     // MSP2_GET_SRXL2_ESC_CONFIG: throttle_rate_hz, telem_interval_frames, motor2_channel.
     // Null until read, and on firmware without the message.
     this.SRXL2_ESC_CONFIG = null;
+
+    // MSP2_GET_COLLECTIVE_CURVE: points of the active rate profile, in percent.
+    // Null until read, and on firmware without the message.
+    this.COLLECTIVE_CURVE = null;
 
     this.ANALOG = {
       voltage:                    0,

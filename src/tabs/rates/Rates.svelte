@@ -14,6 +14,7 @@
   import {
     API_VERSION_12_8,
     API_VERSION_12_9,
+    API_VERSION_12_10,
   } from "@/js/configurator.svelte.js";
   import { FC } from "@/js/fc.svelte.js";
   import { GUI } from "@/js/gui.js";
@@ -23,9 +24,14 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
 
+  import CollectiveCurve from "./CollectiveCurve.svelte";
   import Dynamics from "./Dynamics.svelte";
   import RateCurveChart from "./RateCurveChart.svelte";
   import RatePreview from "./RatePreview.svelte";
+  import {
+    DEFAULT_COLLECTIVE_CURVE,
+    applyCollectiveCurve,
+  } from "./collectiveCurve.js";
   import {
     CYCLIC_RING_DEFAULT,
     DYNAMICS_DEFAULTS,
@@ -50,7 +56,14 @@
   let hasCyclicRing = $state(false);
 
   // Form in display units; written to FC.RC_TUNING only on Save.
-  let form = $state({ ratesType: 0, rates: {}, dyn: {}, ring: {} });
+  // curve: collective curve points in %, null on firmware without it.
+  let form = $state({
+    ratesType: 0,
+    rates: {},
+    dyn: {},
+    ring: {},
+    curve: null,
+  });
   let initialForm = $state(null);
   let pendingType = $state(0);
 
@@ -154,13 +167,18 @@
         pitch: 0,
         yaw: 0,
         collective: 0,
+        collectiveCommand: 0,
         polarCyclic: 0,
         polarCommand: 0,
       };
     }
     const rc = FC.RC_COMMAND;
     const yaw = setpoint("yaw", rc[2]);
-    const collective = setpoint("collective", rc[3]);
+    // The curve comes before the rates, so the rates see its output.
+    const collectiveCommand = form.curve
+      ? 500 * applyCollectiveCurve(form.curve, rc[3] / 500)
+      : rc[3];
+    const collective = setpoint("collective", collectiveCommand);
 
     if (polar) {
       const r = rc[0] / 500;
@@ -176,6 +194,7 @@
         pitch: p * mult,
         yaw,
         collective,
+        collectiveCommand,
         polarCyclic,
         polarCommand,
       };
@@ -191,8 +210,28 @@
       roll /= c;
       pitch /= c;
     }
-    return { roll, pitch, yaw, collective, polarCyclic: 0, polarCommand: 0 };
+    return {
+      roll,
+      pitch,
+      yaw,
+      collective,
+      collectiveCommand,
+      polarCyclic: 0,
+      polarCommand: 0,
+    };
   });
+
+  let collectiveStick = $derived.by(() => {
+    void rcCommand;
+    return Math.min(Math.max((FC.RC_COMMAND[3] ?? 0) / 500, -1), 1);
+  });
+
+  function toPitch(output) {
+    return convertToCollective(
+      form.ratesType,
+      setpoint("collective", output * 500),
+    );
+  }
 
   let preview = $derived({ roll: live.roll, pitch: live.pitch, yaw: live.yaw });
 
@@ -220,6 +259,7 @@
             : CYCLIC_RING_DEFAULT,
         polar: !!FC.RC_TUNING.cyclic_polar,
       },
+      curve: FC.COLLECTIVE_CURVE ? [...FC.COLLECTIVE_CURVE] : null,
     };
     pendingType = type;
   }
@@ -266,6 +306,12 @@
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
     await MSP.promise(MSPCodes.MSP_RC_CONFIG);
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
+
+    // Early 12.10 builds do not have the curve and answer unsupported.
+    FC.COLLECTIVE_CURVE = null;
+    if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_10)) {
+      await MSP.promise(MSPCodes.MSP2_GET_COLLECTIVE_CURVE);
+    }
 
     hasBoost = semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_8);
     hasCyclicRing = semver.gte(FC.CONFIG.apiVersion, API_VERSION_12_9);
@@ -357,6 +403,9 @@
 
   function onConfirmResetProfile() {
     applyDefaults();
+    if (form.curve) {
+      form.curve = [...DEFAULT_COLLECTIVE_CURVE];
+    }
     resetDialogEl.close();
   }
 
@@ -376,6 +425,7 @@
     );
     t.cyclic_ring = form.ring.enabled ? Math.round(form.ring.level) : 0;
     t.cyclic_polar = form.ring.polar ? 1 : 0;
+    FC.COLLECTIVE_CURVE = form.curve ? form.curve.map(Math.round) : null;
   }
 
   export async function onSave() {
@@ -384,6 +434,12 @@
       MSPCodes.MSP_SET_RC_TUNING,
       mspHelper.crunch(MSPCodes.MSP_SET_RC_TUNING),
     );
+    if (FC.COLLECTIVE_CURVE) {
+      await MSP.promise(
+        MSPCodes.MSP2_SET_COLLECTIVE_CURVE,
+        mspHelper.crunch(MSPCodes.MSP2_SET_COLLECTIVE_CURVE),
+      );
+    }
     await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
     GUI.log($i18n.t("eepromSaved"));
     ratesState.savedRateProfile = FC.CONFIG.rateProfile;
@@ -527,6 +583,14 @@
           {max}
           {live}
         />
+
+        {#if form.curve}
+          <CollectiveCurve
+            bind:curve={form.curve}
+            stick={collectiveStick}
+            {toPitch}
+          />
+        {/if}
       </div>
 
       <div>
