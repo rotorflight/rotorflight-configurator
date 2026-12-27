@@ -621,8 +621,16 @@
   .feature-info {
     display: flex;
     flex-direction: column;
-    flex-grow: 1;
+    align-items: flex-start;
+    /* Keeps the free width outside the label, see Field.svelte. */
+    margin-right: auto;
     min-width: 0;
+    /* Only the two texts are clickable, not the space beside the shorter one. */
+    pointer-events: none;
+
+    > span {
+      pointer-events: auto;
+    }
   }
 
   .feature-name {
