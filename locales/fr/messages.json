@@ -981,7 +981,7 @@
         "english": "Reset Z axis, offset: 0 deg"
     },
     "statusButtonResetZaxisValue": {
-        "message": "Réinitialiser l'axe Z, écart: $1 &deg;",
+        "message": "Réinitialiser l'axe Z, écart: $1 °",
         "english": "Reset Z axis, offset: $1 deg"
     },
     "statusBatteryHead": {
@@ -1232,7 +1232,7 @@
         "english": "Calibrate Magnetometer"
     },
     "initialSetupCalibrateMagText": {
-        "message": "Faire tourner le multirotor à <strong>360&deg; minimum</strong> sur les 3 axes, vous avez 30 secondes pour le faire.",
+        "message": "Faire tourner le multirotor à <strong>360° minimum</strong> sur les 3 axes, vous avez 30 secondes pour le faire.",
         "english": "Move multirotor at least <strong>360</strong> degrees on all axis of rotation, you have 30 seconds to perform this task"
     },
     "initialSetupButtonCalibratingText": {
@@ -2039,27 +2039,27 @@
         "english": "OK"
     },
     "profilesSubTab1": {
-        "message": "Profil n&deg;1",
+        "message": "Profil n°1",
         "english": "Profile #1"
     },
     "profilesSubTab2": {
-        "message": "Profil n&deg;2",
+        "message": "Profil n°2",
         "english": "Profile #2"
     },
     "profilesSubTab3": {
-        "message": "Profil n&deg;3",
+        "message": "Profil n°3",
         "english": "Profile #3"
     },
     "profilesSubTab4": {
-        "message": "Profil n&deg;4",
+        "message": "Profil n°4",
         "english": "Profile #4"
     },
     "profilesSubTab5": {
-        "message": "Profil n&deg;5",
+        "message": "Profil n°5",
         "english": "Profile #5"
     },
     "profilesSubTab6": {
-        "message": "Profil n&deg;6",
+        "message": "Profil n°6",
         "english": "Profile #6"
     },
     "profilesPIDModeZeroWarning": {
@@ -3368,8 +3368,8 @@
         "english": "Governor Yaw F-gain"
     },
     "servoHelp": {
-        "message": "Servo 101<ul><li>Vérifiez d'abord les directions du servo. Vérifiez les servos cycliques en donnant du collectif par exemple. Inversez les servos si nécessaire.</li><li>Mettez à niveau les bras de servo en activant <i>Servo Override</i> et en ajustant le <i>Centre</i>. Le bras du servo doit être perpendiculaire à l'arbre principal dans cette position.</li><li>Ajustez l'<i>échelle</i> pour que les angles du servo soient corrects. Spécifiez un angle de 30&deg; pour un servo sous <i>Servo Override</i>. Le servo devrait maintenant se déplacer à 30&deg;. Si c'est moins, augmentez l'<i>Échelle</i> pour ce servo. Si c'est plus, diminuez-le.</li><li>Vous pouvez limiter ou étendre la plage de mouvement du servo en ajustant <i>Min</i> ou <i>Max</i>. Ne faites cela que s'il y a un problème mécanique, comme une liaison de servo. Utilisez le mélangeur pour limiter le roulis/le tangage/le collectif.</li></ul>",
-        "english": "Servo 101<ul><li>First check the servo directions. Check cyclic servos by giving some collective, for example. Reverse servos if needed.</li><li>Level the servo arms by enabling <i> Servo Override</i> and adjusting <i>Center</i>. The servo arm should be perpendicular to the main shaft in this position.</li><li>Adjust <i>Scale</i> so that servo angles are correct. Specify an angle of 30&deg; for a servo under <i>Servo Override</i>. The servo should now move to 30&deg;. If it's less, increase the <i>Scale</i> for that servo. If it's more, decrease it.</li><li>You can limit or extend the servo movement range by adjusting <i>Min</i> or <i>Max</i>. Do this only if there's a mechanical issue, like servo binding. Use the mixer to limit roll/pitch/collective.</li></ul>"
+        "message": "Servo 101<ul><li>Vérifiez d'abord les directions du servo. Vérifiez les servos cycliques en donnant du collectif par exemple. Inversez les servos si nécessaire.</li><li>Mettez à niveau les bras de servo en activant <i>Servo Override</i> et en ajustant le <i>Centre</i>. Le bras du servo doit être perpendiculaire à l'arbre principal dans cette position.</li><li>Ajustez l'<i>échelle</i> pour que les angles du servo soient corrects. Spécifiez un angle de 30° pour un servo sous <i>Servo Override</i>. Le servo devrait maintenant se déplacer à 30°. Si c'est moins, augmentez l'<i>Échelle</i> pour ce servo. Si c'est plus, diminuez-le.</li><li>Vous pouvez limiter ou étendre la plage de mouvement du servo en ajustant <i>Min</i> ou <i>Max</i>. Ne faites cela que s'il y a un problème mécanique, comme une liaison de servo. Utilisez le mélangeur pour limiter le roulis/le tangage/le collectif.</li></ul>",
+        "english": "Servo 101<ul><li>First check the servo directions. Check cyclic servos by giving some collective, for example. Reverse servos if needed.</li><li>Level the servo arms by enabling <i> Servo Override</i> and adjusting <i>Center</i>. The servo arm should be perpendicular to the main shaft in this position.</li><li>Adjust <i>Scale</i> so that servo angles are correct. Specify an angle of 30° for a servo under <i>Servo Override</i>. The servo should now move to 30°. If it's less, increase the <i>Scale</i> for that servo. If it's more, decrease it.</li><li>You can limit or extend the servo movement range by adjusting <i>Min</i> or <i>Max</i>. Do this only if there's a mechanical issue, like servo binding. Use the mixer to limit roll/pitch/collective.</li></ul>"
     },
     "servoConfiguration": {
         "message": "Configuration des servomoteurs",
@@ -3440,8 +3440,8 @@
         "english": "Speed [ms]"
     },
     "servoSpeedHelp": {
-        "message": "Limite la vitesse de déplacement du servo. Peut être utilisé par ex. se rétracte. Une valeur de 0 signifie aucune limitation. Les valeurs comprises entre 1 et 60 000 millisecondes spécifient le temps nécessaire pour une rotation de 60&deg;.",
-        "english": "Limits the servo motion speed. Can be used for e.g. retracts. A value of 0 means no limitation. Values between 1-60000 milliseconds specify the time needed for 60&deg; rotation."
+        "message": "Limite la vitesse de déplacement du servo. Peut être utilisé par ex. se rétracte. Une valeur de 0 signifie aucune limitation. Les valeurs comprises entre 1 et 60 000 millisecondes spécifient le temps nécessaire pour une rotation de 60°.",
+        "english": "Limits the servo motion speed. Can be used for e.g. retracts. A value of 0 means no limitation. Values between 1-60000 milliseconds specify the time needed for 60° rotation."
     },
     "servoReverse": {
         "message": "Inversé",
@@ -3556,8 +3556,8 @@
         "english": "Swashplate Type"
     },
     "mixerSwashTypeHelp": {
-        "message": "<strong>Aucun</strong>: le mélangeur est désactivé. Les règles de mixage personnalisées doivent être définies dans la CLI. <br><br><strong>Direct:</strong> Pas de mixage, les commandes passent par le mélangeur sans modification pour le mixage externe.<br><br><strong>CCPM:</strong> Mixage de hauteur cyclique-collectif. Pour les hélicoptères à pas cyclique équipés de trois servos de plateau cyclique, à un angle de 120&deg;, 135&deg; ou 140&deg;.<br><br><strong>FPM:</strong> Mixage à pas fixe. Pour hélicoptères à pas fixe équipés de deux servos de plateau cyclique à 90&deg;, en configuration L ou V.",
-        "english": "<strong>None:</strong> The mixer is disabled. Custom mixing rules must be set in the CLI. <br><br><strong>Direct:</strong> No mixing, controls are passed through the mixer unchanged for external mixing.<br><br><strong>CCPM:</strong> Cyclic-Collective Pitch Mixing. For cyclic-pitch helicopters with three swashplate servos, at 120&deg;, 135&deg;, or 140&deg; angle.<br><br><strong>FPM:</strong> Fixed Pitch Mixing. For fixed-pitch helicopters with two swashplate servos at 90&deg; angle, either in L or V configuration."
+        "message": "<strong>Aucun</strong>: le mélangeur est désactivé. Les règles de mixage personnalisées doivent être définies dans la CLI. <br><br><strong>Direct:</strong> Pas de mixage, les commandes passent par le mélangeur sans modification pour le mixage externe.<br><br><strong>CCPM:</strong> Mixage de hauteur cyclique-collectif. Pour les hélicoptères à pas cyclique équipés de trois servos de plateau cyclique, à un angle de 120°, 135° ou 140°.<br><br><strong>FPM:</strong> Mixage à pas fixe. Pour hélicoptères à pas fixe équipés de deux servos de plateau cyclique à 90°, en configuration L ou V.",
+        "english": "<strong>None:</strong> The mixer is disabled. Custom mixing rules must be set in the CLI. <br><br><strong>Direct:</strong> No mixing, controls are passed through the mixer unchanged for external mixing.<br><br><strong>CCPM:</strong> Cyclic-Collective Pitch Mixing. For cyclic-pitch helicopters with three swashplate servos, at 120°, 135°, or 140° angle.<br><br><strong>FPM:</strong> Fixed Pitch Mixing. For fixed-pitch helicopters with two swashplate servos at 90° angle, either in L or V configuration."
     },
     "mixerSwashType0": {
         "message": "Aucun",
@@ -3568,24 +3568,24 @@
         "english": "Direct"
     },
     "mixerSwashType2": {
-        "message": "CCPM 120&deg;",
-        "english": "CCPM 120&deg;"
+        "message": "CCPM 120°",
+        "english": "CCPM 120°"
     },
     "mixerSwashType3": {
-        "message": "CCPM 135&deg;",
-        "english": "CCPM 135&deg;"
+        "message": "CCPM 135°",
+        "english": "CCPM 135°"
     },
     "mixerSwashType4": {
-        "message": "CCPM 140&deg;",
-        "english": "CCPM 140&deg;"
+        "message": "CCPM 140°",
+        "english": "CCPM 140°"
     },
     "mixerSwashType5": {
-        "message": "FPM 90&deg; L",
-        "english": "FPM 90&deg; L"
+        "message": "FPM 90° L",
+        "english": "FPM 90° L"
     },
     "mixerSwashType6": {
-        "message": "FPM 90&deg; V",
-        "english": "FPM 90&deg; V"
+        "message": "FPM 90° V",
+        "english": "FPM 90° V"
     },
     "mixerSwashType7": {
         "message": "",
@@ -3660,24 +3660,24 @@
         "english": "Adjust until the collective positive and negative deflections are equal."
     },
     "mixerTotalPitchLimit": {
-        "message": "Limite totale du pas de pale [&deg;]",
-        "english": "Total blade pitch limit [&deg;]"
+        "message": "Limite totale du pas de pale [°]",
+        "english": "Total blade pitch limit [°]"
     },
     "mixerTotalPitchLimitHelp": {
         "message": "Quantité maximale de pas total de pales cyclique + collectif.",
         "english": "Maximum amount of total cyclic + collective blade pitch."
     },
     "mixerCyclicLimit": {
-        "message": "Limite du pas de pale cyclique [&deg;]",
-        "english": "Cyclic blade pitch limit [&deg;]"
+        "message": "Limite du pas de pale cyclique [°]",
+        "english": "Cyclic blade pitch limit [°]"
     },
     "mixerCyclicLimitHelp": {
         "message": "Quantité maximale de pas de pale cyclique.",
         "english": "Maximum amount of cyclic blade pitch."
     },
     "mixerCollectiveLimit": {
-        "message": "Limite du pas de pale collectif [&deg;]",
-        "english": "Collective blade pitch limit [&deg;]"
+        "message": "Limite du pas de pale collectif [°]",
+        "english": "Collective blade pitch limit [°]"
     },
     "mixerCollectiveLimitHelp": {
         "message": "Quantité maximale de pas de pale collectif.",
@@ -3692,8 +3692,8 @@
         "english": "The swashring limits the maximum angle the swashplate can reach in order to prevent binding. Pitch and Roll axis should be configured individually (via the Mixer input and scaling) to the desired pitch angles (without binding). If however, both the maximum Pitch and Roll are commanded <strong>at the same time</strong>, the Swashplate will have to deflect to a larger angle than either axis individually. This may result in the swashplate binding on the main shaft.<br><br>Increasing the value of Swashring will limit the maximum Swashplate angle when both Pitch and Roll are maximum."
     },
     "mixerSwashPhase": {
-        "message": "Angle de phase du plateau cyclique [0&deg;]",
-        "english": "Swashplate phase angle [&deg;]"
+        "message": "Angle de phase du plateau cyclique [0°]",
+        "english": "Swashplate phase angle [°]"
     },
     "mixerSwashPhaseHelp": {
         "message": "Le décalage de phase pour les commandes du plateau cyclique.",
@@ -3808,7 +3808,7 @@
         "english": "This is the minimum throttle signal sent to the tail motor. This should be set just high enough that the motor does not stop"
     },
     "mixerTailRotorCenterTrim": {
-        "message": "Réglage central du lacet [&deg;] ",
+        "message": "Réglage central du lacet [°] ",
         "english": "Yaw center trim"
     },
     "mixerTailRotorCenterTrimHelp": {
@@ -4408,19 +4408,19 @@
         "english": "Tail Rotor"
     },
     "motorInfo1": {
-        "message": "Moteur n&deg;1 - Moteur principal",
+        "message": "Moteur n°1 - Moteur principal",
         "english": "Motor #1 - Main Motor"
     },
     "motorInfo2": {
-        "message": "Moteur n&deg;2 - Moteur de queue",
+        "message": "Moteur n°2 - Moteur de queue",
         "english": "Motor #2 - Tail Motor"
     },
     "motorInfo3": {
-        "message": "Moteur n&deg;3",
+        "message": "Moteur n°3",
         "english": "Motor #3"
     },
     "motorInfo4": {
-        "message": "Moteur n&deg;4",
+        "message": "Moteur n°4",
         "english": "Motor #4"
     },
     "motorThrottle": {
@@ -6169,28 +6169,28 @@
         "english": "Hard limit for the angle error in the PID loop. The absolute error and thus the I-term will never go above these limits."
     },
     "profilesErrorLimitRoll": {
-        "message": "Limite d'erreur pour l'axe de roulis [&deg;]",
-        "english": "Error Limit for Roll Axis [&deg;]"
+        "message": "Limite d'erreur pour l'axe de roulis [°]",
+        "english": "Error Limit for Roll Axis [°]"
     },
     "profilesErrorLimitPitch": {
-        "message": "Limite d'erreur pour l'axe de pas [&deg;]",
-        "english": "Error Limit for Pitch Axis [&deg;]"
+        "message": "Limite d'erreur pour l'axe de pas [°]",
+        "english": "Error Limit for Pitch Axis [°]"
     },
     "profilesErrorLimitYaw": {
-        "message": "Limite d'erreur pour l'axe de lacet [&deg;]",
-        "english": "Error Limit for Yaw Axis [&deg;]"
+        "message": "Limite d'erreur pour l'axe de lacet [°]",
+        "english": "Error Limit for Yaw Axis [°]"
     },
     "profilesOffsetLimitHelp": {
         "message": "Limite stricte pour l'angle de décalage intégral haute vitesse dans la boucle PID. Le décalage absolu et donc le terme O ne dépasseront jamais ces limites.",
         "english": "Hard limit for the High Speed Integral offset angle in the PID loop. The absolute offset and thus the O-term will never go above these limits."
     },
     "profilesOffsetLimitRoll": {
-        "message": "Limite de décalage HSI pour l'axe de roulis [&deg;]",
-        "english": "HSI Offset Limit for Roll Axis [&deg;]"
+        "message": "Limite de décalage HSI pour l'axe de roulis [°]",
+        "english": "HSI Offset Limit for Roll Axis [°]"
     },
     "profilesOffsetLimitPitch": {
-        "message": "Limite de décalage HSI pour l'axe de pas [&deg;]",
-        "english": "HSI Offset Limit for Pitch Axis [&deg;]"
+        "message": "Limite de décalage HSI pour l'axe de pas [°]",
+        "english": "HSI Offset Limit for Pitch Axis [°]"
     },
     "profilesOffsetGainHelp": {
         "message": "Gain pour le terme High Speed ​​Integral Offset (Intégral pour le vol à grande vitesse), qui n'est actif qu'aux grands angles collectifs. Ce terme de la boucle de contrôle fournit une stabilité angulaire et un suivi de contrôle sûr à des vitesses élevées, ainsi qu'une stabilité d'attitude lors de changements importants de l'angle de pas collectif du disque rotor, ce qui conduirait à une plongée rapide et à des changements d'attitude indésirables sans HSI. Des valeurs trop faibles rendent le modèle instable à des vitesses élevées, ainsi qu'une réaction lente et des changements d'attitude importants lors des changements de pas collectif. Des valeurs trop élevées peuvent provoquer des oscillations et de l'agitation à des angles de pas collectif importants. Pour tester les limites inférieures du paramètre, volez en ligne droite <strong> À UNE ALTITUDE DE SÉCURITÉ</strong>, ne tirez que brièvement le collectif dans la plage négative et observez la réaction du modèle. Si le modèle plonge, augmentez le gain de décalage HSI. Pour tester les limites supérieures du paramètre, donnez de courts coups de profondeur et d'aileron dans une montée verticale collective élevée et observez le comportement du modèle. Si le modèle oscille, vacille ou exerce de l'agitation après avoir relâché le manche, diminuez le gain de décalage HSI.",
@@ -6225,8 +6225,8 @@
         "english": "Time constant for bleeding off the accumulated cyclic error (I-term). Longer decay time makes hovering more stable, but may reduce 3D performance."
     },
     "profilesErrorDecayLimitCyclic": {
-        "message": "Taux maximum de décroissance des erreurs [&deg;/s]",
-        "english": "Error Decay maximum rate [&deg;/s]"
+        "message": "Taux maximum de décroissance des erreurs [°/s]",
+        "english": "Error Decay maximum rate [°/s]"
     },
     "profilesErrorDecayLimitCyclicHelp": {
         "message": "Vitesse de purge maximale pour l'erreur cyclique accumulée (terme I).",
@@ -6241,8 +6241,8 @@
         "english": "Time constant for bleeding off the accumulated yaw error (I-term)."
     },
     "profilesErrorDecayLimitYaw": {
-        "message": "Taux maximum de décroissance des erreurs [&deg;/s]",
-        "english": "Error Decay maximum rate [&deg;/s]"
+        "message": "Taux maximum de décroissance des erreurs [°/s]",
+        "english": "Error Decay maximum rate [°/s]"
     },
     "profilesErrorDecayLimitYawHelp": {
         "message": "Vitesse de purge maximale pour l'erreur de lacet accumulée (I-term).",
@@ -6569,16 +6569,16 @@
         "english": "Gain to determine how aggressively the heli flips during inverted rescue."
     },
     "profilesRescueMaxRate": {
-        "message": "Taux de nivellement maximum [&deg;/s]",
-        "english": "Max Levelling Rate [&deg;/s]"
+        "message": "Taux de nivellement maximum [°/s]",
+        "english": "Max Levelling Rate [°/s]"
     },
     "profilesRescueMaxRateHelp": {
         "message": "Limitez le taux de roulis/tangage de sauvetage. Les hélicoptères plus gros peuvent avoir besoin de taux de rotation plus lents.",
         "english": "Limit rescue roll/pitch rate. Larger helicopters may need slower rotation rates."
     },
     "profilesRescueMaxAccel": {
-        "message": "Accélération de mise à niveau maximale [&deg;/s²]",
-        "english": "Max Leveling Acceleration [&deg;/s²]"
+        "message": "Accélération de mise à niveau maximale [°/s²]",
+        "english": "Max Leveling Acceleration [°/s²]"
     },
     "profilesRescueMaxAccelHelp": {
         "message": "Limitez la vitesse à laquelle l'hélicoptère accélère en roulis/tangage. Les hélicoptères plus gros peuvent avoir besoin d'une accélération plus lente.",
@@ -6693,31 +6693,31 @@
         "english": "Loaded Rate Profile: <strong class=\"message-positive\">$1</strong>"
     },
     "rateSetupSubTab": {
-        "message": "Profil de taux n&deg;$1",
+        "message": "Profil de taux n°$1",
         "english": "Rate Profile #$1"
     },
     "rateSetupSubTab1": {
-        "message": "Profil de taux n&deg;1",
+        "message": "Profil de taux n°1",
         "english": "Rate Profile #1"
     },
     "rateSetupSubTab2": {
-        "message": "Profil de taux n&deg;2",
+        "message": "Profil de taux n°2",
         "english": "Rate Profile #2"
     },
     "rateSetupSubTab3": {
-        "message": "Profil de taux n&deg;3",
+        "message": "Profil de taux n°3",
         "english": "Rate Profile #3"
     },
     "rateSetupSubTab4": {
-        "message": "Profil de taux n&deg;4",
+        "message": "Profil de taux n°4",
         "english": "Rate Profile #4"
     },
     "rateSetupSubTab5": {
-        "message": "Profil de taux n&deg;5",
+        "message": "Profil de taux n°5",
         "english": "Rate Profile #5"
     },
     "rateSetupSubTab6": {
-        "message": "Profil de taux n&deg;6",
+        "message": "Profil de taux n°6",
         "english": "Rate Profile #6"
     },
     "rateSetupRates": {
