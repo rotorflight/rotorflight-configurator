@@ -1175,6 +1175,12 @@
     "setupWizardPitchLimitsBinding": {
         "message": "Check at full stick that nothing binds: the swash must not hit the frame, and the links must not reach their ends."
     },
+    "setupWizardPitchUseSticks": {
+        "message": "Use the sticks"
+    },
+    "setupWizardPitchSticksOn": {
+        "message": "Using the sticks: release"
+    },
     "setupWizardTailIntro": {
         "message": "Set up the tail pitch the same way: center, direction, calibration and end stops."
     },

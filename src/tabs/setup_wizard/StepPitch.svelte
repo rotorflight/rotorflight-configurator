@@ -43,6 +43,9 @@
     { key: "cyclic", inputs: [ROLL, PITCH], hold: ROLL },
   ];
 
+  // `holding` is the mixer input held at an angle, STICKS while the sticks
+  // drive the swash, or null with everything at 0.
+  const STICKS = "sticks";
   let holding = $state(null);
   let measured = $state({ collective: TEST_DEGREES, cyclic: TEST_DEGREES });
   let applied = $state({});
@@ -64,6 +67,17 @@
       wiz.holdMixer(i, i === input ? swashRaw(degrees) : 0);
     }
     holding = input;
+  }
+
+  // All three axes on the sticks, to check for binding. In passthrough the
+  // firmware scales full stick to the limits set in the Pitch limits card.
+  function toggleSticks() {
+    if (holding === STICKS) {
+      holdOnly(null);
+      return;
+    }
+    for (const i of [ROLL, PITCH, COLLECTIVE]) wiz.passthroughMixer(i);
+    holding = STICKS;
   }
 
   function toggleHold(cal) {
@@ -361,6 +375,18 @@
       <span class="muted">°</span>
     </div>
     <p class="muted">{$i18n.t("setupWizardPitchLimitsBinding")}</p>
+    <div class="actions">
+      <button
+        class={["btn", holding === STICKS && "primary"]}
+        onclick={toggleSticks}
+      >
+        {$i18n.t(
+          holding === STICKS
+            ? "setupWizardPitchSticksOn"
+            : "setupWizardPitchUseSticks",
+        )}
+      </button>
+    </div>
   </section>
 
   <section class="card">
