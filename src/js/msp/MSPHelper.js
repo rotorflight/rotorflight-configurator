@@ -3080,9 +3080,11 @@ MspHelper.prototype.sendMixerOverrides = function(onCompleteCallback)
 // FC.AUX_NAMES. Does nothing on firmware without names.
 MspHelper.prototype.sendAuxNames = async function(initial)
 {
-    for (let aux = 0; aux < (FC.AUX_NAMES?.length ?? 0); aux++) {
-        if (FC.AUX_NAMES[aux] !== initial?.[aux]) {
-            await MSP.promise(MSPCodes.MSP2_SET_AUX_CHANNEL_NAME, encodeAuxName(aux, FC.AUX_NAMES[aux]));
+    // A copy, so that a revert while this waits for replies can't mix old and new names
+    const names = [...(FC.AUX_NAMES ?? [])];
+    for (let aux = 0; aux < names.length; aux++) {
+        if (names[aux] !== initial?.[aux]) {
+            await MSP.promise(MSPCodes.MSP2_SET_AUX_CHANNEL_NAME, encodeAuxName(aux, names[aux]));
         }
     }
 };

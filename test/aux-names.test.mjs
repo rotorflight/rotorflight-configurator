@@ -13,6 +13,7 @@ test('a name is cut to what the firmware accepts', () => {
     assert.equal(cleanAuxName('  Rescue '), 'Rescue');
     assert.equal(cleanAuxName('Rate profile select'), 'Rate profile');
     assert.equal(cleanAuxName('Bank #2'), 'Bank 2');
+    assert.equal(cleanAuxName('Rescue?'), 'Rescue');
     assert.equal(cleanAuxName('H\u00f6he\t'), 'Hhe');
     assert.equal(cleanAuxName('-'), '');
     assert.equal(cleanAuxName(undefined), '');

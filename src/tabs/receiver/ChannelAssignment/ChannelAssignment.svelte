@@ -16,6 +16,8 @@
   import { CHANNEL_PRESETS } from "../channelPresets.js";
   import ChannelBar from "./ChannelBar.svelte";
 
+  let { saving = false } = $props();
+
   const channelNames = [
     "controlAxisRoll",
     "controlAxisPitch",
@@ -149,6 +151,7 @@
         placeholder={$i18n.t("receiverAuxNamePlaceholder")}
         aria-label={`${$i18n.t(channelNames[channelFunction])} ${$i18n.t("receiverAuxName")}`}
         value={FC.AUX_NAMES[aux]}
+        disabled={saving}
         oninput={(e) => (FC.AUX_NAMES[aux] = cleanAuxName(e.target.value))}
         onchange={(e) => (e.target.value = FC.AUX_NAMES[aux])}
       />

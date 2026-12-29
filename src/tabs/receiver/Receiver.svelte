@@ -46,6 +46,8 @@
   // Detect Wiring guard - now a stale-empty `changes` would silently let the
   // wizard run against unsaved state.
   let initialState = $state();
+  let saving = $state(false);
+  let savePromise = null;
   let sensorUpdateTimer;
   let armedPollerTimer;
   let pollersStopped = false;
@@ -130,10 +132,22 @@
     receiverTypeRef?.cleanup();
   });
 
-  export async function onSave() {
+  // One save at a time: a second request gets the one already running.
+  export function onSave() {
+    savePromise ??= saveAll().finally(() => {
+      savePromise = null;
+      saving = false;
+    });
+    return savePromise;
+  }
+
+  async function saveAll() {
     function save(code) {
       return MSP.promise(code, mspHelper.crunch(code));
     }
+
+    saving = true;
+    const saved = snapshotState();
 
     await mspHelper.sendAuxNames(initialState.AUX_NAMES);
     await save(MSPCodes.MSP_SET_RX_MAP);
@@ -144,6 +158,9 @@
     await save(MSPCodes.MSP_SET_FEATURE_CONFIG);
 
     await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+    // The Virtual FC doesn't reload the tab, so later edits have to compare
+    // with what was saved.
+    initialState = saved;
     GUI.log($i18n.t("eepromSaved"));
     MSP.send_message(MSPCodes.MSP_SET_REBOOT);
     GUI.log($i18n.t("deviceRebooting"));
@@ -400,8 +417,10 @@
     >
   {/if}
   {#if changes.length > 0}
-    <button class="btn" onclick={onRevert}>{$i18n.t("buttonRevert")}</button>
-    <button class="btn" onclick={onSave} data-save>
+    <button class="btn" onclick={onRevert} disabled={saving}
+      >{$i18n.t("buttonRevert")}</button
+    >
+    <button class="btn" onclick={onSave} disabled={saving} data-save>
       {$i18n.t("buttonSaveReboot")}
     </button>
   {/if}
@@ -432,7 +451,7 @@
       {/if}
     </div>
     <div>
-      <ChannelAssignment />
+      <ChannelAssignment {saving} />
       <ModelPreview />
     </div>
   </div>

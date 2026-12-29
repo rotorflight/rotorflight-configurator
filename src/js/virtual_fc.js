@@ -841,6 +841,7 @@ export function handleVirtualMessage(code, data) {
     }
 
     case MSPCodes.MSP_RESET_CONF:
+      virtualAuxNames.fill("");
       applyVirtualConfig();
       break;
 
@@ -895,7 +896,7 @@ export function handleVirtualMessage(code, data) {
         aux < virtualAuxNames.length &&
         chars.length <= AUX_NAME_LENGTH &&
         /^[\x20-\x7E]*$/.test(name) &&
-        !name.includes("#")
+        !/[#?]/.test(name)
       ) {
         virtualAuxNames[aux] = cleanAuxName(name);
       }

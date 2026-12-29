@@ -5,11 +5,11 @@
 export const AUX_NAME_LENGTH = 12;
 
 // Cleans a name to what the firmware accepts: printable ASCII without "#"
-// (the CLI reads that as a comment), no outer spaces, at most AUX_NAME_LENGTH
-// characters. A lone "-" is the CLI's empty name.
+// and "?" (the CLI would not take them back from a dump), no outer spaces, at
+// most AUX_NAME_LENGTH characters. A lone "-" is the CLI's empty name.
 export function cleanAuxName(name) {
   const cleaned = (name ?? "")
-    .replace(/[^\x20-\x7E]|#/g, "")
+    .replace(/[^\x20-\x7E]|[#?]/g, "")
     .trim()
     .slice(0, AUX_NAME_LENGTH)
     .trim();

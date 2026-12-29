@@ -192,191 +192,193 @@
     </button>
   {/snippet}
 
-  <div class="card-body">
-    <div class="cell mode">
-      <label class="radio-option">
-        <input
-          type="radio"
-          name="adjType-{index}"
-          checked={adjType === 1}
-          onchange={() => setAdjType(1)}
-        />
-        <span>{$i18n.t("adjustmentsTypeMapped")}</span>
-      </label>
-      <label class="radio-option">
-        <input
-          type="radio"
-          name="adjType-{index}"
-          checked={adjType === 2}
-          onchange={() => setAdjType(2)}
-        />
-        <span>{$i18n.t("adjustmentsTypeStepped")}</span>
-      </label>
-    </div>
-
-    <!-- row 1: enable channel -->
-    <div class="cell ena-select" class:disabled={adjType === 0}>
-      <div class="select-row">
-        <div class="channel-label">
-          <span>{$i18n.t("adjustmentEnableChannel")}</span>
-          <span class="channel-pos"
-            >{enaChannelPos != null ? enaChannelPos + "µs" : "-"}</span
-          >
-        </div>
-        <Select
-          id="ena-channel-{index}"
-          value={adjRange.enaChannel}
-          options={enaChannelOptions}
-          disabled={adjType === 0}
-          onchange={onEnaChannelChange}
-        />
+  <div class="card-container">
+    <div class="card-body">
+      <div class="cell mode">
+        <label class="radio-option">
+          <input
+            type="radio"
+            name="adjType-{index}"
+            checked={adjType === 1}
+            onchange={() => setAdjType(1)}
+          />
+          <span>{$i18n.t("adjustmentsTypeMapped")}</span>
+        </label>
+        <label class="radio-option">
+          <input
+            type="radio"
+            name="adjType-{index}"
+            checked={adjType === 2}
+            onchange={() => setAdjType(2)}
+          />
+          <span>{$i18n.t("adjustmentsTypeStepped")}</span>
+        </label>
       </div>
-    </div>
-    <div
-      class="cell ena-slider slider-wrap"
-      class:disabled={adjType === 0 || adjRange.enaChannel === ALWAYS_ON_CH}
-    >
-      <RangeSlider
-        compact
-        opts={rangeSliderOpts}
-        bind:start={adjRange.enaRange.start}
-        bind:end={adjRange.enaRange.end}
-        markerPercent={enaMarkerPercent}
-      />
-    </div>
-    <div class="cell ena-range range-line" class:disabled={adjType === 0}>
-      <NumberInput
-        min={AUX_MIN}
-        max={adjRange.enaRange.end}
-        step="5"
-        disabled={adjType === 0 || adjRange.enaChannel === ALWAYS_ON_CH}
-        bind:value={adjRange.enaRange.start}
-      />
-      <span class="dash">-</span>
-      <NumberInput
-        min={adjRange.enaRange.start}
-        max={AUX_MAX}
-        step="5"
-        disabled={adjType === 0 || adjRange.enaChannel === ALWAYS_ON_CH}
-        bind:value={adjRange.enaRange.end}
-      />
-    </div>
 
-    <!-- row 2: value channel -->
-    <div class="cell ch-select" class:disabled={adjType === 0}>
-      <div class="select-row">
-        <div class="channel-label">
-          <span>{$i18n.t("adjustmentValueChannel")}</span>
-          <span class="channel-pos"
-            >{adjChannelPos != null ? adjChannelPos + "µs" : "-"}</span
-          >
+      <!-- row 1: enable channel -->
+      <div class="cell ena-select" class:disabled={adjType === 0}>
+        <div class="select-row">
+          <div class="channel-label">
+            <span>{$i18n.t("adjustmentEnableChannel")}</span>
+            <span class="channel-pos"
+              >{enaChannelPos != null ? enaChannelPos + "µs" : "-"}</span
+            >
+          </div>
+          <Select
+            id="ena-channel-{index}"
+            value={adjRange.enaChannel}
+            options={enaChannelOptions}
+            disabled={adjType === 0}
+            onchange={onEnaChannelChange}
+          />
         </div>
-        <Select
-          id="adj-channel-{index}"
-          value={adjRange.adjChannel}
-          options={adjChannelOptions}
-          disabled={adjType === 0}
-          onchange={onAdjChannelChange}
-        />
       </div>
-    </div>
-    <div class="cell ch-slider">
-      <div class="slider-wrap" class:disabled={adjType === 0}>
+      <div
+        class="cell ena-slider slider-wrap"
+        class:disabled={adjType === 0 || adjRange.enaChannel === ALWAYS_ON_CH}
+      >
         <RangeSlider
           compact
           opts={rangeSliderOpts}
-          bind:start={adjRange.adjRange1.start}
-          bind:end={adjRange.adjRange1.end}
-          markerPercent={adjMarkerPercent}
+          bind:start={adjRange.enaRange.start}
+          bind:end={adjRange.enaRange.end}
+          markerPercent={enaMarkerPercent}
         />
       </div>
-      {#if adjType === 2}
-        <div class="slider-wrap">
-          <RangeSlider
-            compact
-            opts={incSliderOpts}
-            bind:start={adjRange.adjRange2.start}
-            bind:end={adjRange.adjRange2.end}
-          />
-        </div>
-      {/if}
-    </div>
-    <div class="cell ch-range">
-      <div class="range-line" class:disabled={adjType === 0}>
+      <div class="cell ena-range range-line" class:disabled={adjType === 0}>
         <NumberInput
           min={AUX_MIN}
-          max={adjRange.adjRange1.end}
+          max={adjRange.enaRange.end}
           step="5"
-          disabled={adjType === 0}
-          bind:value={adjRange.adjRange1.start}
+          disabled={adjType === 0 || adjRange.enaChannel === ALWAYS_ON_CH}
+          bind:value={adjRange.enaRange.start}
         />
         <span class="dash">-</span>
         <NumberInput
-          min={adjRange.adjRange1.start}
+          min={adjRange.enaRange.start}
           max={AUX_MAX}
           step="5"
-          disabled={adjType === 0}
-          bind:value={adjRange.adjRange1.end}
+          disabled={adjType === 0 || adjRange.enaChannel === ALWAYS_ON_CH}
+          bind:value={adjRange.enaRange.end}
         />
       </div>
-      {#if adjType === 2}
-        <div class="range-line">
+
+      <!-- row 2: value channel -->
+      <div class="cell ch-select" class:disabled={adjType === 0}>
+        <div class="select-row">
+          <div class="channel-label">
+            <span>{$i18n.t("adjustmentValueChannel")}</span>
+            <span class="channel-pos"
+              >{adjChannelPos != null ? adjChannelPos + "µs" : "-"}</span
+            >
+          </div>
+          <Select
+            id="adj-channel-{index}"
+            value={adjRange.adjChannel}
+            options={adjChannelOptions}
+            disabled={adjType === 0}
+            onchange={onAdjChannelChange}
+          />
+        </div>
+      </div>
+      <div class="cell ch-slider">
+        <div class="slider-wrap" class:disabled={adjType === 0}>
+          <RangeSlider
+            compact
+            opts={rangeSliderOpts}
+            bind:start={adjRange.adjRange1.start}
+            bind:end={adjRange.adjRange1.end}
+            markerPercent={adjMarkerPercent}
+          />
+        </div>
+        {#if adjType === 2}
+          <div class="slider-wrap">
+            <RangeSlider
+              compact
+              opts={incSliderOpts}
+              bind:start={adjRange.adjRange2.start}
+              bind:end={adjRange.adjRange2.end}
+            />
+          </div>
+        {/if}
+      </div>
+      <div class="cell ch-range">
+        <div class="range-line" class:disabled={adjType === 0}>
           <NumberInput
             min={AUX_MIN}
-            max={adjRange.adjRange2.end}
+            max={adjRange.adjRange1.end}
             step="5"
-            bind:value={adjRange.adjRange2.start}
+            disabled={adjType === 0}
+            bind:value={adjRange.adjRange1.start}
           />
           <span class="dash">-</span>
           <NumberInput
-            min={adjRange.adjRange2.start}
+            min={adjRange.adjRange1.start}
             max={AUX_MAX}
             step="5"
-            bind:value={adjRange.adjRange2.end}
+            disabled={adjType === 0}
+            bind:value={adjRange.adjRange1.end}
           />
         </div>
-      {/if}
-    </div>
-
-    <!-- row 3: function -->
-    <div class="cell func" class:disabled={adjType === 0}>
-      <div class="value-line">
-        <span class="value-label">{$i18n.t("adjustmentFunctionValue")}</span>
-        <span class="value-box">{adjResult.string}</span>
+        {#if adjType === 2}
+          <div class="range-line">
+            <NumberInput
+              min={AUX_MIN}
+              max={adjRange.adjRange2.end}
+              step="5"
+              bind:value={adjRange.adjRange2.start}
+            />
+            <span class="dash">-</span>
+            <NumberInput
+              min={adjRange.adjRange2.start}
+              max={AUX_MAX}
+              step="5"
+              bind:value={adjRange.adjRange2.end}
+            />
+          </div>
+        {/if}
       </div>
 
-      {#if adjType === 2}
-        <div class="step-line">
-          <span class="step-label">{$i18n.t("adjustmentRangeStep")}</span>
-          <NumberInput min="0" max="255" bind:value={adjRange.adjStep} />
+      <!-- row 3: function -->
+      <div class="cell func" class:disabled={adjType === 0}>
+        <div class="value-line">
+          <span class="value-label">{$i18n.t("adjustmentFunctionValue")}</span>
+          <span class="value-box">{adjResult.string}</span>
         </div>
-      {/if}
-    </div>
-    <div class="cell func-slider">
-      <div class="slider-wrap" class:disabled={adjType === 0}>
-        <RangeSlider
-          compact
-          opts={initialValSliderOpts}
-          bind:start={adjRange.adjMin}
-          bind:end={adjRange.adjMax}
-          markerPercent={valMarkerPercent}
+
+        {#if adjType === 2}
+          <div class="step-line">
+            <span class="step-label">{$i18n.t("adjustmentRangeStep")}</span>
+            <NumberInput min="0" max="255" bind:value={adjRange.adjStep} />
+          </div>
+        {/if}
+      </div>
+      <div class="cell func-slider">
+        <div class="slider-wrap" class:disabled={adjType === 0}>
+          <RangeSlider
+            compact
+            opts={initialValSliderOpts}
+            bind:start={adjRange.adjMin}
+            bind:end={adjRange.adjMax}
+            markerPercent={valMarkerPercent}
+          />
+        </div>
+      </div>
+      <div class="cell func-range range-line" class:disabled={adjType === 0}>
+        <NumberInput
+          min={adjConfig.min}
+          max={adjRange.adjMax}
+          disabled={adjType === 0}
+          bind:value={adjRange.adjMin}
+        />
+        <span class="dash">-</span>
+        <NumberInput
+          min={adjRange.adjMin}
+          max={adjConfig.max}
+          disabled={adjType === 0}
+          bind:value={adjRange.adjMax}
         />
       </div>
-    </div>
-    <div class="cell func-range range-line" class:disabled={adjType === 0}>
-      <NumberInput
-        min={adjConfig.min}
-        max={adjRange.adjMax}
-        disabled={adjType === 0}
-        bind:value={adjRange.adjMin}
-      />
-      <span class="dash">-</span>
-      <NumberInput
-        min={adjRange.adjMin}
-        max={adjConfig.max}
-        disabled={adjType === 0}
-        bind:value={adjRange.adjMax}
-      />
     </div>
   </div>
 </GroupCard>
@@ -433,6 +435,12 @@
     &:hover {
       opacity: 1;
     }
+  }
+
+  /* The card's own width picks the layout: beside the sidebar it is narrower
+     than the window suggests. The four columns need 871px. */
+  .card-container {
+    container: adjustment / inline-size;
   }
 
   /* Mirrors the legacy table's 4-column x 3-row layout (Mode | Channel
@@ -572,9 +580,9 @@
     margin: 4px 0;
 
     /* Trim the inputs a little on the multi-column layout so the range
-       column doesn't squeeze the slider; below 768px it's single-column and
+       column doesn't squeeze the slider; the single-column layout has room, and
        the inputs get their larger touch-size buttons, so leave the default. */
-    @media only screen and (min-width: 769px) {
+    @container adjustment (min-width: 880px) {
       --number-input-max-width: 100px;
     }
   }
@@ -614,7 +622,7 @@
     font-size: 0.8rem;
   }
 
-  @media only screen and (max-width: 768px) {
+  @container adjustment (max-width: 879.98px) {
     .card-body {
       grid-template-columns: 1fr;
       grid-template-areas:
