@@ -1164,7 +1164,7 @@
         "message": "stick"
     },
     "setupWizardRatesReplace": {
-        "message": "Saving a style changes this profile's rates type from $1 to $2."
+        "message": "Saving a style replaces this profile's roll, pitch and yaw rates and changes the rates type from $1 to $2."
     },
     "setupWizardRatesCollectiveReset": {
         "message": "This also resets full-stick collective pitch to $1°."
