@@ -311,7 +311,7 @@ export default class CliEngine {
         this.writeToOutput(`${text}<br>`);
       }
     }
-    this.#responseCallback?.();
+    this.#responseCallback?.(text);
   }
 
   readSerial(readInfo) {

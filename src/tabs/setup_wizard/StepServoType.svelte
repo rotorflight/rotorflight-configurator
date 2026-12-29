@@ -66,6 +66,19 @@
     return wiz.servos.filter((s) => s.kind === kind);
   }
 
+  // The servos a type applies to: those on a PWM pin. A servo only on a bus
+  // (API 12.11) has no pulse width or frame rate of its own to set: the bus
+  // carries its position. Before 12.11 every wizard servo is a PWM servo.
+  function typedServos(kind) {
+    return groupServos(kind).filter((s) => s.pwm !== false);
+  }
+
+  // Servos on a PWM pin that the bus sends too: the type is for a servo on
+  // the pin, a servo on the bus keeps the wide band.
+  function sharedServos(kind) {
+    return groupServos(kind).filter((s) => s.pwm && s.bus);
+  }
+
   // What one servo is set to: its preset as "band:rate", or "custom" when it
   // matches none (as Ethos' servoTypeOf).
   function stateOf(config) {
@@ -78,7 +91,7 @@
 
   // The group's state: the servos' shared state, or "mixed" when they differ (as Ethos).
   function groupState(kind) {
-    const states = groupServos(kind).map((s) =>
+    const states = typedServos(kind).map((s) =>
       stateOf(FC.SERVO_CONFIG[s.servo]),
     );
     return states.every((state) => state === states[0]) ? states[0] : "mixed";
@@ -111,13 +124,13 @@
 
   // The group's frame rate, as its first servo has it.
   function getRate(kind) {
-    return FC.SERVO_CONFIG[groupServos(kind)[0].servo].rate;
+    return FC.SERVO_CONFIG[typedServos(kind)[0].servo].rate;
   }
 
   // A frame rate of its own, for every servo of the group. Its band stays;
   // the field keeps the value within the band's range.
   function setRate(kind, rate) {
-    for (const s of groupServos(kind)) {
+    for (const s of typedServos(kind)) {
       const config = FC.SERVO_CONFIG[s.servo];
       if (config.rate === rate) continue;
       config.rate = rate;
@@ -151,7 +164,7 @@
   function apply(kind, key) {
     const type = TYPES[kind].find((t) => t.key === key);
     const rate = type.rate;
-    for (const s of groupServos(kind)) {
+    for (const s of typedServos(kind)) {
       const config = FC.SERVO_CONFIG[s.servo];
       if (config.rate !== rate) {
         rebootNeeded = true;
@@ -176,7 +189,7 @@
     shownWizards.add(wiz);
     for (const group of GROUPS) {
       if (
-        groupServos(group.kind).length > 0 &&
+        typedServos(group.kind).length > 0 &&
         groupState(group.kind) === "custom"
       ) {
         apply(group.kind, TYPES[group.kind][0].key);
@@ -196,85 +209,103 @@
 {#each GROUPS as group (group.kind)}
   {@const servos = groupServos(group.kind)}
   {#if servos.length > 0}
-    {@const current = currentType(group.kind)}
-    {@const nearest = nearestType(group.kind, FC.SERVO_CONFIG[servos[0].servo])}
-    {@const band = BANDS[bandOf(FC.SERVO_CONFIG[servos[0].servo])]}
+    {@const typed = typedServos(group.kind)}
+    {@const shared = sharedServos(group.kind)}
+    {@const first = FC.SERVO_CONFIG[(typed[0] ?? servos[0]).servo]}
+    {@const current = typed.length > 0 ? currentType(group.kind) : null}
+    {@const nearest = nearestType(group.kind, first)}
+    {@const band = BANDS[bandOf(first)]}
     <section class="card">
       <h3>{$i18n.t(group.title)}</h3>
       <span class="muted">
         {servos.map((s) => wiz.servoLabel(s)).join(" · ")}
       </span>
-      <div class="tiles" role="radiogroup">
-        {#each TYPES[group.kind] as type (type.key)}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={current === type.key}
-            class={["tile", current === type.key && "selected"]}
-            onclick={() => apply(group.kind, type.key)}
-          >
-            <span class="tile-name">
-              {$i18n.t(`setupWizardServoType_${type.key}`)}
-              {#if current === type.key}
-                <i class="fas fa-check-circle" aria-hidden="true"></i>
-              {/if}
-            </span>
-            <PulseTrain rate={type.rate} width={BANDS[type.band].mid} />
-            <span class="pill">{BANDS[type.band].mid} µs · {type.rate} Hz</span>
-            <span class="muted">
-              {$i18n.t(`setupWizardServoTypeHelp_${type.key}`)}
-            </span>
-          </button>
-        {/each}
-      </div>
-      {#if !current}
-        <!-- A rate that matches no type: the closest type's picture, its name and
-             the servos' own values, as Ethos' pictureFor. -->
-        <div class="custom">
-          {#if nearest}
-            <figure class="nearest">
-              <ServoTypeArt
-                rate={nearest.rate}
-                width={BANDS[nearest.band].mid}
-              />
-              <figcaption>
-                <span class="tile-name">
-                  {$i18n.t("setupWizardServoTypeNearest", {
-                    1: $i18n.t(`setupWizardServoType_${nearest.key}`),
-                  })}
-                </span>
-                <span class="pill">
-                  {FC.SERVO_CONFIG[servos[0].servo].mid} µs ·
-                  {FC.SERVO_CONFIG[servos[0].servo].rate} Hz
-                </span>
-              </figcaption>
-            </figure>
-          {/if}
-          <p class="muted">
-            {$i18n.t("setupWizardServoTypeCustom", {
-              1: FC.SERVO_CONFIG[servos[0].servo].mid,
-              2: FC.SERVO_CONFIG[servos[0].servo].rate,
+      {#if typed.length === 0}
+        <div class="note">{$i18n.t("setupWizardServoTypeBusOnly")}</div>
+      {:else}
+        {#if shared.length > 0}
+          <div class="note">
+            {$i18n.t("setupWizardServoTypeShared", {
+              1: shared.map((s) => s.servo + 1).join(", "),
             })}
-          </p>
+          </div>
+        {/if}
+        <div class="tiles" role="radiogroup">
+          {#each TYPES[group.kind] as type (type.key)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={current === type.key}
+              class={["tile", current === type.key && "selected"]}
+              onclick={() => apply(group.kind, type.key)}
+            >
+              <span class="tile-name">
+                {$i18n.t(`setupWizardServoType_${type.key}`)}
+                {#if current === type.key}
+                  <i class="fas fa-check-circle" aria-hidden="true"></i>
+                {/if}
+              </span>
+              <PulseTrain rate={type.rate} width={BANDS[type.band].mid} />
+              <span class="pill"
+                >{BANDS[type.band].mid} µs · {type.rate} Hz</span
+              >
+              <span class="muted">
+                {$i18n.t(`setupWizardServoTypeHelp_${type.key}`)}
+              </span>
+            </button>
+          {/each}
         </div>
+        {#if !current}
+          <!-- A rate that matches no type: the closest type's picture, its name and
+             the servos' own values, as Ethos' pictureFor. -->
+          <div class="custom">
+            {#if nearest}
+              <figure class="nearest">
+                <ServoTypeArt
+                  rate={nearest.rate}
+                  width={BANDS[nearest.band].mid}
+                />
+                <figcaption>
+                  <span class="tile-name">
+                    {$i18n.t("setupWizardServoTypeNearest", {
+                      1: $i18n.t(`setupWizardServoType_${nearest.key}`),
+                    })}
+                  </span>
+                  <span class="pill">
+                    {first.mid} µs ·
+                    {first.rate} Hz
+                  </span>
+                </figcaption>
+              </figure>
+            {/if}
+            <p class="muted">
+              {$i18n.t("setupWizardServoTypeCustom", {
+                1: first.mid,
+                2: first.rate,
+              })}
+            </p>
+          </div>
+        {/if}
       {/if}
 
       <div class="rows">
-        <!-- A frame rate of its own, within the band's range, as Ethos. -->
-        <span>{$i18n.t("setupWizardServoTypeFrameRate")}</span>
-        <span class="row-control">
-          <NumberInput
-            strict
-            min={band.minHz}
-            max={band.maxHz}
-            bind:value={
-              () => getRate(group.kind), (v) => setRate(group.kind, v)
-            }
-          />
-          <span class="muted">
-            {$i18n.t("setupWizardServoTypeHzUnit")} ({band.minHz}–{band.maxHz})
+        {#if typed.length > 0}
+          <!-- A frame rate of its own, within the band's range, as Ethos. -->
+          <span>{$i18n.t("setupWizardServoTypeFrameRate")}</span>
+          <span class="row-control">
+            <NumberInput
+              strict
+              min={band.minHz}
+              max={band.maxHz}
+              bind:value={
+                () => getRate(group.kind), (v) => setRate(group.kind, v)
+              }
+            />
+            <span class="muted">
+              {$i18n.t("setupWizardServoTypeHzUnit")} ({band.minHz}–{band.maxHz})
+            </span>
           </span>
-        </span>
+        {/if}
 
         <!-- Geometry correction: the cyclic servos only, their linkage
              swings in an arc; the tail's needs none. -->

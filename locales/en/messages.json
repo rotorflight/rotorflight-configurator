@@ -557,11 +557,83 @@
     "setupWizardServosMissing": {
         "message": "This setup needs servo $1, but the flight controller has only $2 servo outputs. Check the resource mapping on the Remap FC tab."
     },
+    "setupWizardStep_busOutput": {
+        "message": "Servo bus"
+    },
+    "setupWizardBusIntro": {
+        "message": "A bus output (F.Bus or SBUS) sends every servo on one wire, so a model can have more servos than the board has pins. Servo N is sent on PWM output N and on bus channel N. Skip this step with Next if all servos are on PWM pins."
+    },
+    "setupWizardBusOlderFirmware": {
+        "message": "On this firmware bus servos are a list of their own. Set the bus output up on the Configuration tab and the bus servos on the Servos tab."
+    },
+    "setupWizardBusNotBuilt": {
+        "message": "This firmware has no bus servo output (F.Bus or SBUS)."
+    },
+    "setupWizardBusProtocolTitle": {
+        "message": "Bus protocol"
+    },
+    "setupWizardBusProtocolNone": {
+        "message": "None (PWM servos only)"
+    },
+    "setupWizardBusProtocolHelp": {
+        "message": "F.Bus for FrSky XACT servos (two-way: the servos answer). SBUS for most other bus servos (one-way)."
+    },
+    "setupWizardBusPortTitle": {
+        "message": "Port"
+    },
+    "setupWizardBusPortNone": {
+        "message": "Choose a free port for the bus output."
+    },
+    "setupWizardBusChannelsTitle": {
+        "message": "Channels"
+    },
+    "setupWizardBusChannelsHelp": {
+        "message": "How many servos the bus carries. Fewer channels give shorter frames."
+    },
+    "setupWizardBusSignalTitle": {
+        "message": "Signal"
+    },
+    "setupWizardBusDevices": {
+        "message": "{{1}} F.Bus device(s) answer"
+    },
+    "setupWizardBusNoDevices": {
+        "message": "No F.Bus device answers"
+    },
+    "setupWizardBusSbusSignal": {
+        "message": "SBUS is one-way: check it on the servo steps by watching the servos move."
+    },
+    "setupWizardBusFbusSignal": {
+        "message": "F.Bus servos answer the flight controller, so a servo that answers shows the wiring is right. Changes to the port apply after the reboot."
+    },
+    "setupWizardBusOnTxPin": {
+        "message": "F.Bus is on the TX pin of {{1}}."
+    },
+    "setupWizardBusOnRxPin": {
+        "message": "F.Bus is on the RX pin of {{1}} (pins swapped)."
+    },
+    "setupWizardBusOtherPin": {
+        "message": "Use the other pin"
+    },
+    "setupWizardBusOtherPinHelp": {
+        "message": "F.Bus runs on one wire. The S.BUS connector is the UART's RX pin, so F.Bus there needs the pins swapped; the wizard sets that for you. If nothing answers after the reboot, try the other pin."
+    },
+    "setupWizardBusPinFixed": {
+        "message": "This firmware does not report the F.Bus pin. F.Bus runs on the UART's TX pin unless fbus_master_pinswap is set in the CLI."
+    },
+    "setupWizardBusOpenServos": {
+        "message": "Open the Servos tab"
+    },
     "setupWizardBusServos": {
         "message": "Bus servos (F.BUS / S.BUS out) are on. The wizard sets up the PWM servo outputs only; set up bus servos on the Servos tab."
     },
     "setupWizardRebootNeeded": {
         "message": "These settings take effect after a reboot. The wizard opens again on this step afterwards."
+    },
+    "setupWizardServoTypeBusOnly": {
+        "message": "These servos are on the bus only: the bus carries their position, so there is no type or frame rate to set."
+    },
+    "setupWizardServoTypeShared": {
+        "message": "Servo(s) {{1}} are sent on a PWM pin and on the bus. The type is for a servo on the PWM pin; for a servo on the bus keep a wide band type (1520 µs)."
     },
     "setupWizardServoLabel": {
         "message": "Servo $1 · $2"
@@ -1472,6 +1544,15 @@
     "setupWizardConnectReboot": {
         "message": "Keep the servos unplugged for now. Press Save & reboot: the settings from the earlier steps, the servo frame rate among them, take effect, and the wizard opens on this step again."
     },
+    "setupWizardConnectServoPwm": {
+        "message": "PWM output {{1}}"
+    },
+    "setupWizardConnectServoBus": {
+        "message": "bus channel {{1}}"
+    },
+    "setupWizardConnectServoBoth": {
+        "message": "PWM output {{1}} or bus channel {{1}}"
+    },
     "setupWizardConnectServosTitle": {
         "message": "Plug the servos in"
     },
@@ -1974,7 +2055,10 @@
         "message": "⚠ Duplicate App ID"
     },
     "xactServoDuplicateAppIdWarning": {
-        "message": "Another discovered servo shares this one's App ID. XACT commands are addressed by App ID, not just Physical ID -- confirmed on real hardware, a save here can also silently reach that other servo. Saving is blocked until you give this servo a different, unused App ID; other changes will be saved together with that fix once it's unique."
+        "message": "Another discovered servo shares this one's App ID. XACT commands are addressed by App ID, so a save would reach both servos, and saving is blocked. To resolve: connect only this servo, rescan, give it an unused App ID and save, then reconnect the other servo and rescan."
+    },
+    "xactServoPhysicalIdReservedWarning": {
+        "message": "The flight controller answers Physical ID 0D itself on the receiver's line (its MSP link). The servo works on this ID, but its telemetry cannot be forwarded to the radio. Choose another ID to forward it."
     },
     "xactServoPhysicalIdCollisionWarning": {
         "message": "Another discovered servo already uses this Physical ID. Choose a different one -- two servos sharing a Physical ID collide on the bus and get tracked as a single, unreliable entry."
@@ -1999,6 +2083,21 @@
     },
     "xactServoPhysicalIdHelp": {
         "message": "The servo's address on the FBUS/S.Port bus (00-1A), used the same way an S.Port sensor's Physical ID is &mdash; it lets the receiving side poll each device on the shared wire in turn without collisions. Every servo daisy-chained on the same bus must use a different Physical ID, or their responses can collide (the tab warns you if it detects that happening)."
+    },
+    "xactServoPhysicalIdReserved": {
+        "message": "FC"
+    },
+    "xactServoSetup": {
+        "message": "Set up as"
+    },
+    "xactServoSetupHelp": {
+        "message": "Fills in Physical ID, App ID and Channel for the chosen servo: App ID 6800 + servo − 1, bus channel and Physical ID = servo number (one more from servo 13 on: the flight controller uses 0D). With every servo set up this way they share the bus without collisions. Connect one servo at a time, apply, save, then connect the next. Nothing is written until you save."
+    },
+    "xactServoSetupChoose": {
+        "message": "Choose a servo…"
+    },
+    "xactServoSetupServo": {
+        "message": "Servo {{n}}"
     },
     "xactServoAppIdOffset": {
         "message": "App ID"
@@ -2101,6 +2200,27 @@
     },
     "xactServoSaved": {
         "message": "XACT servo settings <span class=\"message-positive\">saved</span>"
+    },
+    "xactServoSaveWriting": {
+        "message": "Writing the settings to the servo…"
+    },
+    "xactServoSaveVerifying": {
+        "message": "Reading the servo back to check the settings…"
+    },
+    "xactServoSaveNotTaken": {
+        "message": "The servo did not take every setting: <strong>{{field}}</strong> read back with another value. The form still shows the settings you chose; save again to retry."
+    },
+    "xactServoSaveNoAnswer": {
+        "message": "The servo did not answer after the save, so the settings could not be checked. Check the wiring and rescan."
+    },
+    "xactServoSaveTimeout": {
+        "message": "The flight controller did not finish the save in time. Rescan and check the servo's settings."
+    },
+    "xactServoSaveDuplicateAppId": {
+        "message": "Not saved: another servo shares this one's App ID and would take the same settings. Connect only this servo, rescan and give it an unused App ID."
+    },
+    "xactServoSavePhysicalIdTaken": {
+        "message": "Not saved: another discovered servo already has this Physical ID. Choose an unused one."
     },
     "tabFailsafe": {
         "message": "Failsafe"
@@ -2557,6 +2677,9 @@
     },
     "fbusSensorsForwardingUnavailable": {
         "message": "Forwarding needs an FrSky-family RX protocol -- set F.Port, F.Port2, or FBUS on the Receiver tab."
+    },
+    "fbusSensorsForwardingReservedId": {
+        "message": "A sensor on ID $1 cannot be forwarded: the flight controller answers this ID itself (0D is its MSP link, 1B its own sensors). Give the sensor another physical ID to forward it."
     },
     "fbusSensorsClear": {
         "message": "Clear"
@@ -5445,7 +5568,7 @@
         "message": "Geo cor"
     },
     "servoGeometryCorrectionHelp": {
-        "message": "Enable <i>Geometry Correction</i> for correcting the rotational geometry at the servo movement extremes. Do not use with linear servos."
+        "message": "Enable <i>Geometry Correction</i> for correcting the rotational geometry at the servo movement extremes. Do not use with linear servos.<br><br>Around the centre the servo moves as without the correction; the correction only adds rotation towards the ends, so the calibration stays valid. Older firmware also reduced the travel by about 12 % with the correction on: if you increased the scale or rates to make up for that, set them back."
     },
     "servoSignal": {
         "message": "PWM Signal"
@@ -5712,7 +5835,7 @@
         "message": "Collective Geometry Correction [%]"
     },
     "mixerCollectiveGeoCorrectionHelp": {
-        "message": "Adjust until the collective positive and negative deflections are equal."
+        "message": "Adjust until the collective positive and negative deflections are equal. The value is the difference between the up and down travel, in percent: a positive value adds half of it to the positive travel and takes half of it from the negative travel."
     },
     "mixerTotalPitchLimit": {
         "message": "Total blade pitch limit [°]"
@@ -11290,6 +11413,90 @@
     },
     "servoOverridePwm": {
         "message": "PWM Servo Override"
+    },
+    "servoPassthrough": {
+        "message": "Receiver Passthrough"
+    },
+    "servoPassthroughHelp": {
+        "message": "Passes an RC channel straight to a servo with a mixer rule (Set, weight 1000), so the servo follows the receiver 1:1 at its default center (1500) and scale (500). This replaces the RX source of bus channels on older firmware. The servo's own settings (center, scale, limits, reverse) still apply. The rule shows on the Mixer tab too."
+    },
+    "servoTravel": {
+        "message": "Servo Travel"
+    },
+    "servoTravelHelp": {
+        "message": "Sets a servo's Scale - and Scale + from how far it turns, so that a mixer output (or override) of 1000 turns every servo 50&deg;. A PWM servo: its travel over 1000-2000&micro;s, about 100&deg; for most servos. A bus servo: the travel it spreads over the whole channel (880-2159&micro;s); for an XACT servo that is its <strong>Max Angle</strong> (or Range) on the XACT tab. Changing the scale changes how far the servo moves: check the swash and tail limits afterwards."
+    },
+    "servoTravelOutput": {
+        "message": "Output the servo is plugged into"
+    },
+    "servoTravelScale": {
+        "message": "Scale {{1}} (now {{2}} / {{3}})"
+    },
+    "servoTravelApply": {
+        "message": "Apply"
+    },
+    "servoPassthroughNone": {
+        "message": "Off"
+    },
+    "servoPassthroughOtherRules": {
+        "message": "Driven by mixer rules (see the Mixer tab)"
+    },
+    "servoPassthroughNoRule": {
+        "message": "No free mixer rule left"
+    },
+    "servoMigrationApplied": {
+        "message": "Restore: the backup was made with PWM servos 1-8 and bus servos 9-26. It was adapted to this firmware, where servo N is PWM output N and bus channel N ({{1}} PWM servo outputs)."
+    },
+    "servoMigrationSkipped": {
+        "message": "Restore: the backup was made with PWM servos 1-8 and bus servos 9-26, but the flight controller did not tell its servo layout, so the backup is restored as it is. Check the servos and mixer rules after the restore."
+    },
+    "servoMigrationBusOnPwm": {
+        "message": "Restore: bus channel {{1}} (servo {{2}} in the backup) shares servo {{1}} with a PWM output now. The PWM servo's settings were kept; check that servo."
+    },
+    "servoMigrationPassthrough": {
+        "message": "Restore: bus channel {{1}} passed the receiver through. A mixer rule now passes RC channel {{2}} to servo {{1}}."
+    },
+    "servoMigrationRuleKept": {
+        "message": "Restore: bus channel {{1}} passed the receiver through, but a mixer rule drives servo {{1}}. The rule was kept and no passthrough was added; check that servo."
+    },
+    "servoMigrationNoRuleSlot": {
+        "message": "Restore: no mixer rule was free to pass the receiver through to servo {{1}}."
+    },
+    "servoBusOutputs": {
+        "message": "Bus Servo Outputs"
+    },
+    "servoBusOutputsHelp": {
+        "message": "Servo N is sent on PWM output N and on channel N of the SBUS and F.Bus outputs alike. Set how many channels each bus output sends. With 16 channels, servos 17 and 18 are the two digital channels (on at 1500us and above)."
+    },
+    "servoSbusChannels": {
+        "message": "SBUS output channels"
+    },
+    "servoFbusChannels": {
+        "message": "F.Bus output channels"
+    },
+    "servoBusChannelOption": {
+        "message": "{{1}} channels (S1-S{{2}})"
+    },
+    "servoOutputPwmNote": {
+        "message": "Servos 1-{{1}} have PWM outputs."
+    },
+    "servoOutputBusNote": {
+        "message": "Servos 1-{{1}} are sent on {{2}}."
+    },
+    "servoOutputTagPwm": {
+        "message": "PWM"
+    },
+    "servoOutputTagBus": {
+        "message": "Bus"
+    },
+    "servoOutputTagBoth": {
+        "message": "PWM + Bus"
+    },
+    "servoOutputTagNone": {
+        "message": "Unused"
+    },
+    "servoRateBusOnly": {
+        "message": "This servo has no PWM output: the bus output sets its update rate."
     },
     "firmwareFlasherButtonLoadLocalShort": {
         "message": "Load Local"

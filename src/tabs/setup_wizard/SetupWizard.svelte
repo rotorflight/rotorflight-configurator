@@ -1,3 +1,14 @@
+<script module>
+  // What waits for a reboot outlives the tab: leaving the wizard (another
+  // tab, a save on the way out) does not reboot. Kept per connection: every
+  // connect, also the one after a reboot, gives FC a new CONFIG.
+  const kept = {
+    config: null,
+    rebootPending: false,
+    busConnectionChanged: false,
+  };
+</script>
+
 <script>
   import semver from "semver";
   import { onDestroy, onMount, setContext } from "svelte";
@@ -20,7 +31,9 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
   import { bit_check, reinitialiseConnection } from "@/js/serial_backend";
+  import { servoList, unifiedServos } from "@/js/servoLayout.js";
 
+  import StepBusOutput from "./StepBusOutput.svelte";
   import StepConnect from "./StepConnect.svelte";
   import StepDirection from "./StepDirection.svelte";
   import StepEscTelemetry from "./StepEscTelemetry.svelte";
@@ -55,6 +68,10 @@
     // Before anything that uses the sticks. Reboots by itself, as the
     // signal check needs the new port and protocol.
     { key: "receiver", component: StepReceiver },
+    // Optional: a bus output (F.Bus or SBUS) for servos past the board's
+    // pins. Before the servo steps, which list its servos; applied by the
+    // gate's reboot.
+    { key: "busOutput", component: StepBusOutput },
     // Assigned while the radio is in hand; armed only in the Finish step.
     { key: "modes", component: StepModes },
     // Profiles, rates and master gain on switches; fits 8 channels.
@@ -99,9 +116,18 @@
   let saving = $state(false);
   let armed = $state(false);
   // Set by the steps before the gate whose settings only apply after a
-  // reboot; the gate does it once for all of them. Any reboot reloads the
-  // tab, which clears it.
-  let rebootPending = $state(false);
+  // reboot; the gate does it once for all of them. Cleared by the reboot
+  // (a new connection) or by the gate.
+  const keep = kept.config === FC.CONFIG ? kept : null;
+  let rebootPending = $state(keep?.rebootPending ?? false);
+  // The bus output's port or pins were changed and the FC has not rebooted
+  // onto them yet. Kept here so it outlives the bus step's component.
+  let busConnectionChanged = $state(keep?.busConnectionChanged ?? false);
+  $effect(() => {
+    kept.config = FC.CONFIG;
+    kept.rebootPending = rebootPending;
+    kept.busConnectionChanged = busConnectionChanged;
+  });
   let commitFn = null;
   let leaveFn = null;
   // A step can hold Next back. Each guard returns the i18n key of what is
@@ -144,17 +170,39 @@
           port.functions?.includes("SBUS_OUT"),
       ),
   );
+  // From API 12.11 the servo list is plain (servo N is PWM output N and bus
+  // channel N): a servo counts if it has a PWM pin or a bus channel, bus-only
+  // servos included, and only as far as the FC reports settings for it.
+  let unified = $derived(unifiedServos(FC.CONFIG.apiVersion));
   let servoCount = $derived(
-    Math.min(
-      busActive
-        ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
-        : (FC.CONFIG.servoCount ?? 0),
-      PWM_SERVO_SLOTS,
-      FC.SERVO_CONFIG.length,
-    ),
+    unified
+      ? Math.min(
+          FC.SERVO_CONFIG.length,
+          Math.max(
+            FC.MIXER_CONFIG.pwm_servo_count ?? 0,
+            FC.MIXER_CONFIG.bus_servo_count ?? 0,
+          ),
+        )
+      : Math.min(
+          busActive
+            ? Math.max(0, FC.SERVO_CONFIG.length - BUS_SERVO_CHANNELS)
+            : (FC.CONFIG.servoCount ?? 0),
+          PWM_SERVO_SLOTS,
+          FC.SERVO_CONFIG.length,
+        ),
   );
 
-  let servos = $derived(wizardServos(FC.MIXER_CONFIG, servoCount));
+  // Each wizard servo with the outputs it is sent on (API 12.11): `pwm`
+  // and `bus`. Older firmware leaves them out: every servo is a PWM servo.
+  let outputs = $derived(
+    unified ? new Map(servoList(FC).map((e) => [e.index, e])) : null,
+  );
+  let servos = $derived(
+    wizardServos(FC.MIXER_CONFIG, servoCount).map((s) => {
+      const entry = outputs?.get(s.servo);
+      return entry ? { ...s, pwm: entry.pwm, bus: entry.bus } : s;
+    }),
+  );
   let missing = $derived(missingServos(FC.MIXER_CONFIG, servoCount));
   let motorised = $derived(
     FC.MIXER_CONFIG.tail_rotor_mode !== Mixer.TAIL_MODE_VARIABLE,
@@ -173,6 +221,7 @@
       // nothing to send for these: putting them back is enough.
       BOARD_ALIGNMENT_CONFIG: FC.BOARD_ALIGNMENT_CONFIG,
       SERIAL_CONFIG: FC.SERIAL_CONFIG,
+      FBUS_MASTER_CONFIG: FC.FBUS_MASTER_CONFIG,
       RX_CONFIG: FC.RX_CONFIG,
       RC_MAP: FC.RC_MAP,
       MOTOR_CONFIG: FC.MOTOR_CONFIG,
@@ -210,6 +259,10 @@
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO);
+    // F.Bus port wiring, for the bus output step (API 12.11)
+    if (unified) {
+      await MSP.promise(MSPCodes.MSP2_GET_FBUS_MASTER_CONFIG);
+    }
 
     takeSnapshot();
     // Start from no overrides at all: one left on (by the Servos or Mixer
@@ -395,6 +448,7 @@
     }
     storeStep(stepIndex);
     rebootPending = false;
+    busConnectionChanged = false;
     // A virtual FC doesn't reboot or reconnect, so nothing would use it.
     if (!CONFIGURATOR.virtualMode) GUI.tabAfterReboot = "setup_wizard";
     MSP.send_message(MSPCodes.MSP_SET_REBOOT);
@@ -425,7 +479,22 @@
       MSPCodes.MSP_SET_BOARD_ALIGNMENT_CONFIG,
       mspHelper.crunch(MSPCodes.MSP_SET_BOARD_ALIGNMENT_CONFIG),
     );
+    // The bus step sends its port and pins before a step change, so they
+    // go back to the FC as well.
     FC.SERIAL_CONFIG = snapshot.SERIAL_CONFIG;
+    await MSP.promise(
+      MSPCodes.MSP_SET_SERIAL_CONFIG,
+      mspHelper.crunch(MSPCodes.MSP_SET_SERIAL_CONFIG),
+    );
+    FC.FBUS_MASTER_CONFIG = snapshot.FBUS_MASTER_CONFIG;
+    if (FC.FBUS_MASTER_CONFIG?.pinSwap != null) {
+      await MSP.promise(
+        MSPCodes.MSP2_SET_FBUS_MASTER_CONFIG,
+        mspHelper.crunch(MSPCodes.MSP2_SET_FBUS_MASTER_CONFIG),
+      );
+    }
+    // busConnectionChanged stays: a saved change may still wait for its
+    // reboot, so the step keeps not trusting the running wiring.
     FC.RX_CONFIG = snapshot.RX_CONFIG;
     FC.RC_MAP = snapshot.RC_MAP;
     FC.MOTOR_CONFIG = snapshot.MOTOR_CONFIG;
@@ -466,6 +535,12 @@
     },
     get rebootPending() {
       return rebootPending;
+    },
+    get busConnectionChanged() {
+      return busConnectionChanged;
+    },
+    markBusConnectionChanged() {
+      busConnectionChanged = true;
     },
     save,
     saveAndReboot,
@@ -637,7 +712,7 @@
           </button>
         </div>
       {/if}
-      {#if busActive}
+      {#if busActive && !unified}
         <div class="banner">{$i18n.t("setupWizardBusServos")}</div>
       {/if}
 

@@ -36,7 +36,21 @@
     {#if wiz.servos.length > 0}
       <ul>
         {#each wiz.servos as s (s.servo)}
-          <li>{wiz.servoLabel(s)}</li>
+          <li>
+            {wiz.servoLabel(s)}
+            {#if s.pwm !== undefined}
+              <span class="muted">
+                {$i18n.t(
+                  s.pwm && s.bus
+                    ? "setupWizardConnectServoBoth"
+                    : s.bus
+                      ? "setupWizardConnectServoBus"
+                      : "setupWizardConnectServoPwm",
+                  { 1: s.servo + 1 },
+                )}
+              </span>
+            {/if}
+          </li>
         {/each}
       </ul>
     {:else}

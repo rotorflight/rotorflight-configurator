@@ -15,7 +15,9 @@
 */
 
 export const MOTOR_COUNT = 4; // MAX_SUPPORTED_MOTORS
-export const SERVO_COUNT = 26; // MAX_SUPPORTED_SERVOS: 8 PWM + 18 bus servos
+// MAX_SUPPORTED_SERVOS: 8 PWM + 18 bus servos before API 12.11, 24 unified
+// servos after; 26 covers both (the extra two are refused by newer firmware).
+export const SERVO_COUNT = 26;
 export const MIXER_INPUT_COUNT = 29; // MIXER_INPUT_COUNT; 0 is "none"
 
 const MSP_SET_ARMING_DISABLED = 99;
