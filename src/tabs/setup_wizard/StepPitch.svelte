@@ -375,6 +375,9 @@
       <span class="muted">°</span>
     </div>
     <p class="muted">{$i18n.t("setupWizardPitchLimitsBinding")}</p>
+    {#if !wiz.hasPassthrough}
+      <p class="muted">{$i18n.t("setupWizardPitchSticksNoPassthrough")}</p>
+    {/if}
     <div class="actions">
       <button
         class={["btn", holding === STICKS && "primary"]}
