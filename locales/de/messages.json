@@ -3764,8 +3764,8 @@
         "english": "Yaw calibration [%]"
     },
     "mixerTailRotorCalibrationHelp": {
-        "message": "Heckverstärkung so einstellen, dass sie zu der mechanischen Verstärkung passt. Normalerweise ca. 50% - 150% für mit einem Servo angesteuerte Heckrotoren. Der Wert kann bei motorisierten Heckrotoren deutlich abweichen.",
-        "english": "Adjust the yaw gain to match the mechanical gain. Usually around 50-150% for servo driven tails, but can be wildly different for motorised tail rotors."
+        "message": "Heckverstärkung so einstellen, dass die Werte am Schieberegler 'Heck' weiter unten mit dem Anstellwinkel der Heckrotorblätter übereinstimmen. Normalerweise ca. 50% - 150% für mit einem Servo angesteuerte Heckrotoren. Der Wert kann bei motorisierten Heckrotoren deutlich abweichen.",
+        "english": "Adjust the yaw gain so that the values on the Yaw slider below match the pitch angle of the tail blades. Usually around 50-150% for servo driven tails, but can be wildly different for motorised tail rotors."
     },
     "mixerTailRotorMinYaw": {
         "message": "Blattwinkel-Begrenzung im Uhrzeigersinn [°]",
