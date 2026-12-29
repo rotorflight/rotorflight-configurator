@@ -876,6 +876,10 @@
         "message": "Die aktuellen Software-Downloads sind hier verfügbar:<br /><ul><li><a href=\"https://github.com/rotorflight/rotorflight-configurator/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Rotorflight Konfigurator</a></li><li><a href=\"https://github.com/rotorflight/rotorflight-blackbox/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Rotorflight Blackbox Log-Viewer</a></li><li><a href=\"https://github.com/rotorflight/rotorflight-lua-scripts/releases\" target=\"_blank\" rel=\"noopener noreferrer\">LUA-Skripte für EdgeTx & OpenTx</a></li><li><a href=\"https://github.com/rotorflight/rotorflight-lua-ethos/releases\" target=\"_blank\" rel=\"noopener noreferrer\">LUA-Skripte für FrSky Ethos</a></li></ul>Rotorflight ist <b>Open-Source</b>-Software. Der Quellcode ist verfügbar auf <a href=\"https://github.com/rotorflight?tab=repositories\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub</a>.",
         "english": "The latest Rotorflight software downloads are available here:<br /><ul><li><a href=\"https://github.com/rotorflight/rotorflight-configurator/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Rotorflight Configurator</a></li><li><a href=\"https://github.com/rotorflight/rotorflight-blackbox/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Rotorflight Blackbox Log Viewer</a></li><li><a href=\"https://github.com/rotorflight/rotorflight-lua-scripts/releases\" target=\"_blank\" rel=\"noopener noreferrer\">LUA Scripts for EdgeTx & OpenTx</a></li><li><a href=\"https://github.com/rotorflight/rotorflight-lua-ethos/releases\" target=\"_blank\" rel=\"noopener noreferrer\">LUA Scripts for FrSky Ethos</a></li></ul>Rotorflight is <b>Open Source</b> software. The source code is available in <a href=\"https://github.com/rotorflight?tab=repositories\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub</a>."
     },
+    "defaultRadioUpdaterText": {
+        "message": "Installiere oder aktualisiere die Lua-Suite auf deinem EdgeTX- oder Ethos-Sender mit dem <a href=\"https://radio-updater.rotorflight.org/\" target=\"_blank\" rel=\"noopener noreferrer\">Radio Updater</a>.",
+        "english": "Install or update the Lua suite on your EdgeTX or Ethos radio with the <a href=\"https://radio-updater.rotorflight.org/\" target=\"_blank\" rel=\"noopener noreferrer\">Radio Updater</a>."
+    },
     "defaultCommunityHead": {
         "message": "Gemeinschaft",
         "english": "Community"
@@ -3764,8 +3768,8 @@
         "english": "Yaw calibration [%]"
     },
     "mixerTailRotorCalibrationHelp": {
-        "message": "Heckverstärkung so einstellen, dass sie zu der mechanischen Verstärkung passt. Normalerweise ca. 50% - 150% für mit einem Servo angesteuerte Heckrotoren. Der Wert kann bei motorisierten Heckrotoren deutlich abweichen.",
-        "english": "Adjust the yaw gain to match the mechanical gain. Usually around 50-150% for servo driven tails, but can be wildly different for motorised tail rotors."
+        "message": "Heckverstärkung so einstellen, dass die Werte am Schieberegler 'Heck' weiter unten mit dem Anstellwinkel der Heckrotorblätter übereinstimmen. Normalerweise ca. 50% - 150% für mit einem Servo angesteuerte Heckrotoren. Der Wert kann bei motorisierten Heckrotoren deutlich abweichen.",
+        "english": "Adjust the yaw gain so that the values on the Yaw slider below match the pitch angle of the tail blades. Usually around 50-150% for servo driven tails, but can be wildly different for motorised tail rotors."
     },
     "mixerTailRotorMinYaw": {
         "message": "Blattwinkel-Begrenzung im Uhrzeigersinn [°]",
