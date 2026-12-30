@@ -11,6 +11,7 @@
   import SubSection from "@/components/SubSection.svelte";
   import Tooltip from "@/components/Tooltip.svelte";
 
+  import { withAuxName } from "@/js/aux_names.js";
   import { FC } from "@/js/fc.svelte.js";
   import { GUI } from "@/js/gui.js";
   import { getTabHelpURL } from "@/js/help.js";
@@ -51,6 +52,7 @@
   onMount(async () => {
     await MSP.promise(MSPCodes.MSP_FEATURE_CONFIG);
     await MSP.promise(MSPCodes.MSP_RXFAIL_CONFIG);
+    await MSP.promise(MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES);
     await MSP.promise(MSPCodes.MSP_RX_CONFIG);
 
     initialState = snapshotState();
@@ -154,11 +156,19 @@
       >
         <SubSection>
           {#each { length: FC.RXFAIL_CONFIG?.length ?? 0 } as _, i (i)}
-            <Field
-              id={`fallback-${i}`}
-              label={channelNames[i] ??
-                `controlAxisAux${i - channelNames.length + 1}`}
-            >
+            {#snippet channelLabel()}
+              <span
+                >{withAuxName(
+                  $i18n.t(
+                    channelNames[i] ??
+                      `controlAxisAux${i - channelNames.length + 1}`,
+                  ),
+                  FC.AUX_NAMES,
+                  i - channelNames.length,
+                )}</span
+              >
+            {/snippet}
+            <Field id={`fallback-${i}`} label={channelLabel}>
               <div class="fallback-group">
                 {#if FC.RXFAIL_CONFIG[i].mode === 2}
                   <NumberInput

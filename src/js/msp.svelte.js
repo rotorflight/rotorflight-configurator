@@ -419,6 +419,22 @@ export const MSP = {
         });
       });
     },
+    /**
+     * Like promise(), but sends the request again when the reply is damaged, where promise() never settles.
+     * Rejects when the request is cancelled. Only for requests that may be repeated.
+     */
+    promiseRetry: async function(code, data) {
+      let response;
+      do {
+        response = await new Promise((resolve) => {
+          this.send_message(code, data, false, resolve, true);
+        });
+      } while (response?.crcError);
+      if (!response) {
+        throw new Error(`MSP request ${code} cancelled`);
+      }
+      return response;
+    },
     callbacks_cleanup: function () {
         for (let index = 0; index < this.callbacks.length; index++) {
             clearInterval(this.callbacks[index].timer);

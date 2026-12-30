@@ -9,6 +9,7 @@
   import Section from "@/components/Section.svelte";
   import Switch from "@/components/Switch.svelte";
 
+  import { withAuxName } from "@/js/aux_names.js";
   import {
     API_VERSION_12_8,
     API_VERSION_12_9,
@@ -264,6 +265,7 @@
     await MSP.promise(MSPCodes.MSP_NAME);
     await MSP.promise(MSPCodes.MSP_FLIGHT_STATS);
     await MSP.promise(MSPCodes.MSP_RC);
+    await MSP.promise(MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES);
 
     loading = false;
     await tick();
@@ -503,7 +505,7 @@
         {#each Array.from({ length: numBars }) as _, i (i)}
           <Meter
             --fill-hue={i * 20}
-            title={$i18n.t(AXIS_NAMES[i])}
+            title={withAuxName($i18n.t(AXIS_NAMES[i]), FC.AUX_NAMES, i - 5)}
             leftLabel={(FC.RC.channels[i] ?? 0).toFixed(0)}
             rightLabel={channelLabel2(i)}
             value={channelWidth(i)}

@@ -7,6 +7,7 @@
   import PickerDialog from "@/components/PickerDialog.svelte";
 
   import { AUTO_CHANNEL, channelFromFc } from "@/js/aux_channel.js";
+  import { withAuxName } from "@/js/aux_names.js";
   import { config } from "@/js/config.svelte.ts";
   import { FC } from "@/js/fc.svelte.js";
   import { GUI } from "@/js/gui.js";
@@ -70,7 +71,7 @@
   let channelOptions = $derived(
     Array.from({ length: auxChannelCount }, (_, i) => ({
       value: i,
-      label: `AUX${i + 1}`,
+      label: withAuxName(`AUX${i + 1}`, FC.AUX_NAMES, i),
     })),
   );
   let enaChannelOptions = $derived([
@@ -243,6 +244,7 @@
   onMount(async () => {
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_RC);
+    await MSP.promise(MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES);
     await MSP.promise(MSPCodes.MSP_ADJUSTMENT_RANGES);
     for (const range of FC.ADJUSTMENT_RANGES) {
       range.adjChannel = channelFromFc(range.adjChannel);
