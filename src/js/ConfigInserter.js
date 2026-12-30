@@ -3,6 +3,8 @@ export const ConfigInserter = function () {
 
 const CUSTOM_DEFAULTS_POINTER_ADDRESS = 0x08002800;
 const BLOCK_SIZE = 16384;
+// The firmware ignores a config that doesn't start with this.
+const CONFIG_MARKER = '## Rotorflight Custom Defaults';
 
 function seek(firmware, address) {
     let index = 0;
@@ -45,6 +47,30 @@ function getCustomDefaultsArea(firmware) {
     result.endAddress = readUint32(firmware, index);
 
     return result;
+}
+
+function readByte(firmware, address) {
+    const block = firmware.data.find((block) => address >= block.address && address < block.address + block.bytes);
+
+    return block?.data[address - block.address];
+}
+
+// The board config a firmware file already contains, or null. Any address can
+// be missing here: the file doesn't have to be a Rotorflight image.
+export function readBoardConfig(firmware) {
+    const pointer = [0, 1, 2, 3].map((offset) => readByte(firmware, CUSTOM_DEFAULTS_POINTER_ADDRESS + offset));
+    if (pointer.includes(undefined)) return null;
+
+    let address = (pointer[0] | pointer[1] << 8 | pointer[2] << 16 | pointer[3] << 24) >>> 0;
+    let config = '';
+    // 0 terminates the config, 0xFF is empty flash
+    for (let byte = readByte(firmware, address); byte && byte !== 0xFF; byte = readByte(firmware, ++address)) {
+        config += String.fromCharCode(byte);
+        // Not what the firmware takes for a config, so no use reading on.
+        if (!CONFIG_MARKER.startsWith(config) && !config.startsWith(CONFIG_MARKER)) return null;
+    }
+
+    return config.startsWith(CONFIG_MARKER) ? config : null;
 }
 
 function generateData(firmware, input, startAddress) {
