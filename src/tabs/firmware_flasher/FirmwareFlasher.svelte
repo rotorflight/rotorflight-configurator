@@ -99,6 +99,9 @@
   let bareBoard = $state(undefined);
 
   let selectedBoard = $state("0");
+  // The last selected published board. Those only work with their default
+  // config, which holds the pins.
+  let publishedBoard = $state(null);
   let boardsLoading = $state(true);
   let releasesLoading = $state(false);
   let selectedVersion = $state("0");
@@ -189,6 +192,13 @@
   // reach (e.g. a blank one sitting in DFU).
   let customMcus = $derived(
     Object.keys(releases).filter(hasUnifiedBuildFor).sort(),
+  );
+
+  // Its config is still loading, or could not be loaded. A .config loaded by
+  // hand fills the gap.
+  let boardConfigMissing = $derived(
+    (selectedBoard === publishedBoard || unifiedConfigs[selectedBoard]) &&
+      !unifiedTarget.config,
   );
 
   let selectedBoardLabel = $derived(
@@ -892,7 +902,9 @@
   async function onBoardChange(target) {
     if (GUI.connect_lock && !boardDetectionInProgress) return;
 
-    if (selectedBoard !== target && isConfigLocal) {
+    // The previous config must not linger while the new one loads. A Custom
+    // (MCU) board has none to load, and keeps the one loaded by hand.
+    if (selectedBoard !== target || !customTargetMcu(target)) {
       isConfigLocal = false;
       unifiedTarget = {};
     }
@@ -902,6 +914,7 @@
     }
     selectedBoard = target;
     bareBoard = undefined;
+    if (unifiedConfigs[target]) publishedBoard = target;
 
     setFlashingMessage(
       $i18n.t("firmwareFlasherLoadFirmwareFile"),
@@ -986,7 +999,8 @@
         try {
           latestCommit = await fetchLatestCommit();
           cacheIsFresh =
-            latestCommit?.commitHash === unifiedConfigLast.commitHash;
+            !!latestCommit &&
+            latestCommit.commitHash === unifiedConfigLast.commitHash;
         } catch (err) {
           console.log(
             "Failed to check target config freshness, refetching",
@@ -1011,7 +1025,20 @@
           const bare = grabBuildNameFromConfig(cfg);
           bareBoard = bare;
 
-          const commit = latestCommit ?? (await fetchLatestCommit());
+          // Only names the config's version in its header. GitHub answers 60
+          // anonymous requests an hour; running out of those must not cost
+          // the board its config.
+          const commit =
+            latestCommit ??
+            (await fetchLatestCommit().catch((err) => {
+              console.log("Failed to look up the target config's commit", err);
+            }));
+          // Another board may have been selected while GitHub was asked. Its
+          // own load goes on; without a board nothing else ends the loading.
+          if (selectedBoard !== target) {
+            if (selectedBoard === "0") versionsLoading = false;
+            return;
+          }
           cfg = injectDefaultDesign(cfg, "BTFL");
           cfg = injectTargetInfo(
             cfg,
@@ -1028,21 +1055,25 @@
             targetSpec.manufacturer,
             targetSpec.name,
             targetSpec.download_url,
-            commit.date,
+            commit?.date,
           );
-          await new Promise((resolve) =>
-            chrome.storage.local.set(
-              {
-                unifiedConfigLast: {
-                  unifiedTarget,
-                  targetId: targetSpec.target,
-                  commitHash: commit?.commitHash,
-                  lastUpdate: now,
+          // Without its commit there is no telling later whether a stored
+          // config is still the current one.
+          if (commit) {
+            await new Promise((resolve) =>
+              chrome.storage.local.set(
+                {
+                  unifiedConfigLast: {
+                    unifiedTarget,
+                    targetId: targetSpec.target,
+                    commitHash: commit.commitHash,
+                    lastUpdate: now,
+                  },
                 },
-              },
-              resolve,
-            ),
-          );
+                resolve,
+              ),
+            );
+          }
         } catch (err) {
           console.log("Failed to fetch target config", err);
           unifiedTarget = {};
@@ -1561,7 +1592,11 @@
           parsedHex.configInserted = true;
         } else {
           console.log("Firmware does not support custom defaults.");
-          unifiedTarget = {};
+          setFlashingMessage(
+            $i18n.t("firmwareFlasherNoRoomForBoardConfig"),
+            FLASH_MESSAGE_TYPES.INVALID,
+          );
+          return;
         }
       }
 
@@ -1592,6 +1627,15 @@
   // treated exactly like no backup having been taken at all.
   function onClickFlash() {
     if (GUI.connect_lock) return;
+    if (boardConfigMissing && !parsedHex?.configInserted) {
+      setFlashingMessage(
+        $i18n.t("firmwareFlasherNotFlashedNoConfig", {
+          target: selectedBoard,
+        }),
+        FLASH_MESSAGE_TYPES.INVALID,
+      );
+      return;
+    }
     if (!parsedHex) {
       flashState.message = $i18n.t("firmwareFlasherFirmwareNotLoaded");
       flashState.messageType = FLASH_MESSAGE_TYPES.NEUTRAL;
@@ -2353,6 +2397,14 @@
           </p>
         {/if}
 
+        {#if boardConfigMissing && !versionsLoading}
+          <p class="detect-fallback-notice">
+            {$i18n.t("firmwareFlasherBoardConfigMissing", {
+              target: selectedBoard,
+            })}
+          </p>
+        {/if}
+
         <!-- A Custom MCU on its own flashes with no pins/timers/DMA set up
            at all -- say so, and offer to read them off the board first. -->
         {#if showManualBoardSelect && customBoard && !unifiedTarget.config}
@@ -2486,6 +2538,14 @@
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
           {@html flashState.message}
         </p>
+
+        {#if boardConfigMissing && !versionsLoading}
+          <p class="detect-fallback-notice">
+            {$i18n.t("firmwareFlasherBoardConfigMissing", {
+              target: selectedBoard,
+            })}
+          </p>
+        {/if}
 
         <!-- A board picked back on step 2 still matters here -- its default
              config (if it has one; see setUnifiedConfig()) gets combined

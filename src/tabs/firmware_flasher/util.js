@@ -283,6 +283,7 @@ export function injectDefaultDesign(targetConfig, boardDesign) {
   return targetConfig;
 }
 
+// commitInfo is missing when GitHub couldn't be asked for it.
 export function injectTargetInfo(targetConfig, configName, targetName, manufacturerId, commitInfo) {
   const configLineRegex = /# config: manufacturer_id: .*\n/gm;
   targetConfig = targetConfig.replace(configLineRegex, "");
@@ -292,8 +293,8 @@ export function injectTargetInfo(targetConfig, configName, targetName, manufactu
     `# config: ${configName}\n` +
     `# board: ${targetName}\n` +
     `# make: ${manufacturerId}\n` +
-    `# hash: ${commitInfo.commitHash}\n` +
-    `# date: ${commitInfo.date}\n` +
+    `# hash: ${commitInfo?.commitHash ?? "unknown"}\n` +
+    `# date: ${commitInfo?.date ?? "unknown"}\n` +
     "##\n" +
     targetConfig
   );
