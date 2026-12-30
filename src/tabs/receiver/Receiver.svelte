@@ -142,8 +142,10 @@
   }
 
   async function saveAll() {
+    // The page is locked until the save is done, so a damaged reply must not
+    // leave it waiting.
     function save(code) {
-      return MSP.promise(code, mspHelper.crunch(code));
+      return MSP.promiseRetry(code, mspHelper.crunch(code));
     }
 
     saving = true;
@@ -157,7 +159,7 @@
     await save(MSPCodes.MSP_SET_TELEMETRY_CONFIG);
     await save(MSPCodes.MSP_SET_FEATURE_CONFIG);
 
-    await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+    await MSP.promiseRetry(MSPCodes.MSP_EEPROM_WRITE);
     // The Virtual FC doesn't reload the tab, so later edits have to compare
     // with what was saved.
     initialState = saved;
@@ -427,7 +429,7 @@
 {/snippet}
 
 <Page {header} {loading} toolbar={showToolbar && toolbar}>
-  <div class="content">
+  <div class="content" inert={saving}>
     <div>
       <ReceiverType
         bind:this={receiverTypeRef}

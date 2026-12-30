@@ -3084,7 +3084,7 @@ MspHelper.prototype.sendAuxNames = async function(initial)
     const names = [...(FC.AUX_NAMES ?? [])];
     for (let aux = 0; aux < names.length; aux++) {
         if (names[aux] !== initial?.[aux]) {
-            await MSP.promise(MSPCodes.MSP2_SET_AUX_CHANNEL_NAME, encodeAuxName(aux, names[aux]));
+            await MSP.promiseRetry(MSPCodes.MSP2_SET_AUX_CHANNEL_NAME, encodeAuxName(aux, names[aux]));
         }
     }
 };
