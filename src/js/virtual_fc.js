@@ -53,7 +53,6 @@ const ARMING_DISABLE_FLAGS_COUNT = 27;
 const ARMING_DISABLED_MSP = 1 << 16;
 const ARMING_DISABLED_OVERRIDE = 1 << 25; // API 12.9+
 const ARMING_DISABLED_MOTOR_PROTOCOL = 1 << 24;
-const DEBUG_COUNT = 82;
 const DEBUG_VALUE_COUNT = 8;
 const RATE_PROFILE_MASK = 1 << 7;
 const FREQ_SENSOR_PORT_COUNT = 4;
@@ -1279,7 +1278,7 @@ export function applyVirtualConfig() {
   Object.assign(FC.DEBUG_CONFIG, {
     debugMode: 0,
     debugAxis: 0,
-    debugModeCount: DEBUG_COUNT,
+    debugModeCount: api12_10 ? 84 : api12_9 ? 82 : 79,
     debugValueCount: DEBUG_VALUE_COUNT,
   });
 

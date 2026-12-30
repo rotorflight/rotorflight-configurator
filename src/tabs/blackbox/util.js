@@ -3,6 +3,7 @@ import semver from "semver";
 import {
   API_VERSION_12_7,
   API_VERSION_12_9,
+  API_VERSION_12_10,
 } from "@/js/configurator.svelte.js";
 
 export const DEBUG_AXIS = [
@@ -52,6 +53,8 @@ export const LOG_RATES = {
   0: [1, 2, 4, 8, 16, 32, 64, 128, 256],
 };
 
+// The index is the firmware's debug mode number: keep the order of debugType_e
+// in the firmware's src/main/build/debug.h
 export function getDebugModes(apiVersion) {
   return [
     "NONE",
@@ -133,11 +136,12 @@ export function getDebugModes(apiVersion) {
     "ERROR_DECAY",
     "HS_OFFSET",
     "HS_BLEED",
-    ...(semver.gte(apiVersion, API_VERSION_12_9) ? ["GOV_MOTOR"] : []),
-    "USER1",
-    "USER2",
-    "USER3",
-    "USER4",
+    ...(semver.gte(apiVersion, API_VERSION_12_9)
+      ? ["GOV_MOTOR", "POLAR_RATE", "GYRO_CALIBRATION"]
+      : []),
+    ...(semver.gte(apiVersion, API_VERSION_12_10)
+      ? ["FBUS", "PROFILE_BLEND"]
+      : []),
   ];
 }
 
