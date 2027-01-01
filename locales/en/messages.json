@@ -1175,6 +1175,15 @@
     "setupWizardPitchLimitsBinding": {
         "message": "Check at full stick that nothing binds: the swash must not hit the frame, and the links must not reach their ends."
     },
+    "setupWizardPitchUseSticks": {
+        "message": "Use the sticks"
+    },
+    "setupWizardPitchSticksOn": {
+        "message": "Using the sticks: release"
+    },
+    "setupWizardPitchSticksNoPassthrough": {
+        "message": "This firmware has no mixer passthrough, so full stick may not reach these limits. Binding near the limits may not show here."
+    },
     "setupWizardTailIntro": {
         "message": "Set up the tail pitch the same way: center, direction, calibration and end stops."
     },
