@@ -158,8 +158,9 @@
   // Unusual-value warnings, computed across PWM servos only -- these
   // thresholds are calibrated for analog PWM pulse-width ranges (mirrors
   // process_warnings() in the legacy tab) and don't mean anything for bus/
-  // digital servos, which use a completely different scale (rneg/rpos
-  // default to 1000, well outside any of these PWM-oriented bounds). The
+  // digital servos, whose rneg/rpos scale (default 500, see
+  // DEFAULT_BUS_SERVO_SCALE in the firmware) is not checked against any of
+  // these PWM-oriented bounds. The
   // 2-/3-servo consistency check is a heli swashplate assumption (fixed-
   // pitch/collective-pitch) that doesn't generalize to a bus servo bank
   // either, so it stays PWM-only too.
