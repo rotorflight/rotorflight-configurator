@@ -46,6 +46,8 @@
   // Detect Wiring guard - now a stale-empty `changes` would silently let the
   // wizard run against unsaved state.
   let initialState = $state();
+  let saving = $state(false);
+  let savePromise = null;
   let sensorUpdateTimer;
   let armedPollerTimer;
   let pollersStopped = false;
@@ -53,6 +55,7 @@
 
   function snapshotState() {
     return $state.snapshot({
+      AUX_NAMES: FC.AUX_NAMES,
       RC_MAP: FC.RC_MAP,
       RSSI_CONFIG: FC.RSSI_CONFIG,
       RC_CONFIG: FC.RC_CONFIG,
@@ -75,6 +78,7 @@
     await MSP.promise(MSPCodes.MSP_FEATURE_CONFIG);
     await MSP.promise(MSPCodes.MSP_RX_CONFIG);
     await MSP.promise(MSPCodes.MSP_RX_MAP);
+    await MSP.promise(MSPCodes.MSP2_GET_AUX_CHANNEL_NAMES);
     await MSP.promise(MSPCodes.MSP_RC_CONFIG);
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
     await MSP.promise(MSPCodes.MSP_RSSI_CONFIG);
@@ -128,11 +132,26 @@
     receiverTypeRef?.cleanup();
   });
 
-  export async function onSave() {
+  // One save at a time: a second request gets the one already running.
+  export function onSave() {
+    savePromise ??= saveAll().finally(() => {
+      savePromise = null;
+      saving = false;
+    });
+    return savePromise;
+  }
+
+  async function saveAll() {
+    // The page is locked until the save is done, so a damaged reply must not
+    // leave it waiting.
     function save(code) {
-      return MSP.promise(code, mspHelper.crunch(code));
+      return MSP.promiseRetry(code, mspHelper.crunch(code));
     }
 
+    saving = true;
+    const saved = snapshotState();
+
+    await mspHelper.sendAuxNames(initialState.AUX_NAMES);
     await save(MSPCodes.MSP_SET_RX_MAP);
     await save(MSPCodes.MSP_SET_RX_CONFIG);
     await save(MSPCodes.MSP_SET_RC_CONFIG);
@@ -140,7 +159,10 @@
     await save(MSPCodes.MSP_SET_TELEMETRY_CONFIG);
     await save(MSPCodes.MSP_SET_FEATURE_CONFIG);
 
-    await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+    await MSP.promiseRetry(MSPCodes.MSP_EEPROM_WRITE);
+    // The Virtual FC doesn't reload the tab, so later edits have to compare
+    // with what was saved.
+    initialState = saved;
     GUI.log($i18n.t("eepromSaved"));
     MSP.send_message(MSPCodes.MSP_SET_REBOOT);
     GUI.log($i18n.t("deviceRebooting"));
@@ -148,6 +170,9 @@
   }
 
   export function onRevert() {
+    if (FC.AUX_NAMES) {
+      Object.assign(FC.AUX_NAMES, initialState.AUX_NAMES);
+    }
     Object.assign(FC.RC_MAP, initialState.RC_MAP);
     Object.assign(FC.RSSI_CONFIG, initialState.RSSI_CONFIG);
     Object.assign(FC.RC_CONFIG, initialState.RC_CONFIG);
@@ -394,15 +419,17 @@
     >
   {/if}
   {#if changes.length > 0}
-    <button class="btn" onclick={onRevert}>{$i18n.t("buttonRevert")}</button>
-    <button class="btn" onclick={onSave} data-save>
+    <button class="btn" onclick={onRevert} disabled={saving}
+      >{$i18n.t("buttonRevert")}</button
+    >
+    <button class="btn" onclick={onSave} disabled={saving} data-save>
       {$i18n.t("buttonSaveReboot")}
     </button>
   {/if}
 {/snippet}
 
 <Page {header} {loading} toolbar={showToolbar && toolbar}>
-  <div class="content">
+  <div class="content" inert={saving}>
     <div>
       <ReceiverType
         bind:this={receiverTypeRef}
@@ -426,7 +453,7 @@
       {/if}
     </div>
     <div>
-      <ChannelAssignment />
+      <ChannelAssignment {saving} />
       <ModelPreview />
     </div>
   </div>

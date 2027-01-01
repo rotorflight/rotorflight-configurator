@@ -36,6 +36,8 @@
         <h2>{$i18n.t("defaultDownloadsHead")}</h2>
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         <div>{@html $i18n.t("defaultDownloadsText")}</div>
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+        <p class="radio-updater">{@html $i18n.t("defaultRadioUpdaterText")}</p>
       </section>
 
       <section>
@@ -246,6 +248,10 @@
   .columns :global(li) {
     padding: 3px 0;
     list-style: disc;
+  }
+
+  .radio-updater {
+    margin-top: 8px;
   }
 
   .social {
