@@ -29,16 +29,38 @@ export const FUNCTION_COLORS = {
   r: "radial-gradient(ellipse at center, #000 0%, #000 60%, #fff 60%, #fff 70%, #000 70%, #000 100%)",
 };
 
+// FC.LED_MODE_COLORS modes, ledModeIndex_e in the firmware's io/ledstrip.h:
+// the flight modes first, in MODE_OPTIONS order, then these two. Not the
+// Betaflight numbers, which have six flight modes.
+export const LED_SPECIAL = 4;
+export const LED_AUX_CHANNEL = 5;
+
 export const MODE_OPTIONS = [
   "ledStripModeColorsModeOrientation",
-  "ledStripModeColorsModeHeadfree",
   "ledStripModeColorsModeHorizon",
   "ledStripModeColorsModeAngle",
-  "ledStripModeColorsModeMag",
-  "ledStripModeColorsModeBaro",
+  "ledStripModeColorsModeRescue",
 ];
 
-// Special "mode 6" mode-color slots - which ones are relevant depends on the
+// The channel behind the color modifier. The firmware uses the position in
+// this list as an index into rcCommand[], so the order is the one in fc/rc.h.
+export const AUX_CHANNEL_OPTIONS = [
+  "controlAxisRoll",
+  "controlAxisPitch",
+  "controlAxisYaw",
+  "controlAxisCollective",
+  "controlAxisThrottle",
+  "controlAxisAux1",
+  "controlAxisAux2",
+  "controlAxisAux3",
+  "controlAxisAux4",
+  "controlAxisAux5",
+  "controlAxisAux6",
+  "controlAxisAux7",
+  "controlAxisAux8",
+];
+
+// LED_SPECIAL mode-color slots - which ones are relevant depends on the
 // active function (matches setOptionalGroupsVisibility's switch). "Animation"
 // (direction 2) and "Background" (direction 3) exist in the data model but
 // are never shown by the legacy tab either - dropped here too.
