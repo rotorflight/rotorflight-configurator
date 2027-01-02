@@ -2092,16 +2092,6 @@
         "english": "Beeps when aux channel is set for beep",
         "status": "Reused translation. Please check!"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "Conferma calibrazione in volo dell'accelerometro eseguita",
-        "english": "Accelerometer inflight calibration completed confirmation",
-        "status": "Reused translation. Please check!"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "Calibrazione in volo dell'accelerometro fallita",
-        "english": "Accelerometer inflight calibration failed",
-        "status": "Reused translation. Please check!"
-    },
     "beeper_READY_BEEP": {
         "message": "Emetti un tono quando il GPS è agganciato e pronto",
         "english": "Ring a tone when GPS is locked and ready",

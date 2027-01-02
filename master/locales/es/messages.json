@@ -1695,14 +1695,6 @@
         "message": "Suena cuando un canal aux se ha configurado como beeper",
         "english": "Beeps when aux channel is set for beep"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "Confirmación en vuelo de que la calibración del acelerómetro se ha completado",
-        "english": "Accelerometer inflight calibration completed confirmation"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "Error al calibrar acelerómetro en vuelo",
-        "english": "Accelerometer inflight calibration failed"
-    },
     "beeper_READY_BEEP": {
         "message": "Suena un tono cuando el GPS está fijado y disponible",
         "english": "Ring a tone when GPS is locked and ready"
