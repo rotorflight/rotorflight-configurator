@@ -1,18 +1,20 @@
 <script>
   import { getContext, onMount } from "svelte";
 
-  import { RATES_TYPE } from "@/js/RateCurve.js";
+  import { API_VERSION_RTFL_MAX } from "@/js/configurator.svelte.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { MSP } from "@/js/msp.svelte.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { mspHelper } from "@/js/msp/MSPHelper.js";
-  import { RATE_PROFILE_MASK } from "@/tabs/rates/rateTypes.js";
+  import { RATE_PROFILE_MASK, getRatesTypes } from "@/tabs/rates/rateTypes.js";
 
   import RateCurve from "./RateCurve.svelte";
   import TabButton from "./TabButton.svelte";
   import { ADJ, profileMode, rangeOf } from "./adjust.js";
+  import { collectiveAtFullStick } from "./heli.js";
   import {
+    DEFAULT_COLLECTIVE,
     STYLES,
     applyStyle,
     curveShape,
@@ -27,8 +29,8 @@
   const wiz = getContext("setupWizard");
 
   const ratesType = wizardRatesType(FC.CONFIG.apiVersion);
-  const typeName =
-    ratesType === RATES_TYPE.ROTORFLIGHT ? "Rotorflight" : "Actual";
+  // The virtual FC can report Rotorflight even on an older API.
+  const typeNames = getRatesTypes(API_VERSION_RTFL_MAX);
   // One scale for every curve, so they compare.
   const SCALE = Math.max(...STYLES.map((s) => s.cyclic));
 
@@ -101,7 +103,7 @@
   });
 </script>
 
-<p>{$i18n.t("setupWizardRatesIntro", { 1: typeName })}</p>
+<p>{$i18n.t("setupWizardRatesIntro", { 1: typeNames[ratesType] })}</p>
 
 {#if onSwitch && profiles.length === STYLES.length}
   <div class="actions">
@@ -113,6 +115,7 @@
 
 {#if loaded}
   {#each profiles as index, position (index)}
+    {@const tuning = tunings[index]}
     <section class="card">
       <h3>
         {#if onSwitch}
@@ -125,6 +128,20 @@
           {$i18n.t("setupWizardRatesProfile", { 1: index + 1 })}
         {/if}
       </h3>
+      {#if tuning.rates_type !== ratesType}
+        <div class="note">
+          {$i18n.t("setupWizardRatesReplace", {
+            1: typeNames[tuning.rates_type] ?? tuning.rates_type,
+            2: typeNames[ratesType],
+          })}
+          {#if collectiveAtFullStick(tuning) === null}
+            {$i18n.t("setupWizardRatesCollectiveReset", {
+              1: DEFAULT_COLLECTIVE,
+            })}
+          {/if}
+          {$i18n.t("setupWizardRatesCheckPitch")}
+        </div>
+      {/if}
       <div class="tiles" role="radiogroup">
         {#each STYLES as style (style.key)}
           {@const selected = styleOf(index) === style.key}
@@ -163,7 +180,7 @@
           </button>
         {/each}
       </div>
-      {#if !styleOf(index)}
+      {#if tuning.rates_type === ratesType && !styleOf(index)}
         <p class="muted">{$i18n.t("setupWizardRatesCustom")}</p>
       {/if}
     </section>

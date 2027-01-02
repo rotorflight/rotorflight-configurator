@@ -1,8 +1,8 @@
 // Flying-style rates for the wizard, as in Wingflight's wizard: one choice
 // sets roll, pitch and yaw rate and expo. Sport is the firmware's default
 // rate profile (pg/rates.c); Trainer is slower, 3D faster. They use the
-// ROTORFLIGHT rates type (API 12.9+), or ACTUAL before it, and leave the
-// collective pitch as it is: the Blade pitch step sets that.
+// ROTORFLIGHT rates type (API 12.9+), or ACTUAL before it. Keep the
+// full-stick collective pitch when the current rates type supports it.
 
 import semver from "semver";
 
@@ -23,7 +23,7 @@ const SHAPE = 12;
 // ACTUAL: centre sensitivity as a share of the max rate, as the
 // firmware's ACTUAL defaults (180 of 240 deg/s).
 const ACTUAL_CENTRE = 0.75;
-const DEFAULT_COLLECTIVE = 12.5;
+export const DEFAULT_COLLECTIVE = 12.5;
 
 const AXES = { roll: "cyclic", pitch: "cyclic", yaw: "yaw" };
 

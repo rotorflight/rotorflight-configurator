@@ -1128,7 +1128,7 @@
         "message": "The rates type in use doesn't give this as a plain number of degrees. Set the collective rate in the Rates tab."
     },
     "setupWizardRatesIntro": {
-        "message": "How fast the helicopter turns at full stick. Pick a flying style for each rate profile: each is a starting point you can refine later in the Rates tab. Saving sets the $1 rates type with roll, pitch and yaw rates and expo. The collective pitch is left as it is: the Blade pitch step sets it."
+        "message": "How fast the helicopter turns at full stick. Pick a flying style for each rate profile. Saving a style sets $1 rates and expo for roll, pitch and yaw. You can fine-tune them later in the Rates tab."
     },
     "setupWizardRatesSuggest": {
         "message": "Trainer, Sport and 3D on positions 1, 2 and 3"
@@ -1162,6 +1162,15 @@
     },
     "setupWizardRatesStick": {
         "message": "stick"
+    },
+    "setupWizardRatesReplace": {
+        "message": "Saving a style replaces this profile's roll, pitch and yaw rates and changes the rates type from $1 to $2."
+    },
+    "setupWizardRatesCollectiveReset": {
+        "message": "This also resets full-stick collective pitch to $1°."
+    },
+    "setupWizardRatesCheckPitch": {
+        "message": "Check collective pitch in the Blade pitch step."
     },
     "setupWizardRatesCustom": {
         "message": "None of the styles matches the rates this profile has now. Picking one replaces them."
