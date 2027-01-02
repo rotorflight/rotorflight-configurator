@@ -1695,14 +1695,6 @@
         "message": "Piept wanner aux kanaal is ingesteld om te piepen",
         "english": "Beeps when aux channel is set for beep"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "Versnellingsmeter kalibratie in-flight informatie compleet",
-        "english": "Accelerometer inflight calibration completed confirmation"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "Versnellingsmeter kalibratie in-flight mislukt",
-        "english": "Accelerometer inflight calibration failed"
-    },
     "beeper_READY_BEEP": {
         "message": "Speel een toon af wanneer GPS gereed is voor gebruik",
         "english": "Ring a tone when GPS is locked and ready"

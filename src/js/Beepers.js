@@ -16,8 +16,7 @@ export class Beepers {
             { bit:  7, name: 'BAT_LOW', visible: true },
             { bit:  8, name: 'GPS_STATUS', visible: true },
             { bit:  9, name: 'RX_SET', visible: true },
-            { bit: 10, name: 'ACC_CALIBRATION', visible: true },
-            { bit: 11, name: 'ACC_CALIBRATION_FAIL', visible: true },
+            // Bits 10 and 11 (ACC_CALIBRATION, ACC_CALIBRATION_FAIL) are reserved: no supported firmware uses them
             { bit: 12, name: 'READY_BEEP', visible: true },
             { bit: 13, name: 'MULTI_BEEPS', visible: false },
             { bit: 14, name: 'DISARM_REPEAT', visible: true },

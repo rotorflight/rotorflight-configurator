@@ -3752,12 +3752,6 @@
     "beeper_RX_SET": {
         "message": "Beeps when aux channel is set for beep"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "Accelerometer inflight calibration completed confirmation"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "Accelerometer inflight calibration failed"
-    },
     "beeper_READY_BEEP": {
         "message": "Ring a tone when GPS is locked and ready"
     },

@@ -1695,14 +1695,6 @@
         "message": "Bip quand la voie aux est réglée pour biper",
         "english": "Beeps when aux channel is set for beep"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "Calibration en vol de l'accéléromètre confirmée",
-        "english": "Accelerometer inflight calibration completed confirmation"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "Échec de la calibration en vol de l'accéléromètre",
-        "english": "Accelerometer inflight calibration failed"
-    },
     "beeper_READY_BEEP": {
         "message": "Émettre un son lorsque le GPS est verrouillé et prêt",
         "english": "Ring a tone when GPS is locked and ready"
