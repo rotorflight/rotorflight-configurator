@@ -2092,16 +2092,6 @@
         "english": "Beeps when aux channel is set for beep",
         "status": "Reused translation. Please check!"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "비행중 가속도계 교정이 완료되었습니다.",
-        "english": "Accelerometer inflight calibration completed confirmation",
-        "status": "Reused translation. Please check!"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "비행중 가속도계 교정이 실패하였습니다.",
-        "english": "Accelerometer inflight calibration failed",
-        "status": "Reused translation. Please check!"
-    },
     "beeper_READY_BEEP": {
         "message": "GPS가 고정되고 준비되면 링톤을 울립니다.",
         "english": "Ring a tone when GPS is locked and ready",

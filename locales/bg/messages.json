@@ -1695,14 +1695,6 @@
         "message": "Издава звук, когато AUX каналът е настроен за сигнал",
         "english": "Beeps when aux channel is set for beep"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "Потвърждение за успешно калибриране на акселерометъра по време на полет",
-        "english": "Accelerometer inflight calibration completed confirmation"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "Неуспешно калибриране на акселерометъра по време на полет",
-        "english": "Accelerometer inflight calibration failed"
-    },
     "beeper_READY_BEEP": {
         "message": "Издава тон, когато GPS е заключен и готов",
         "english": "Ring a tone when GPS is locked and ready"

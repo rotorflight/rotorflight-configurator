@@ -1695,14 +1695,6 @@
         "message": "通过辅助通道(Aux)发出蜂鸣音",
         "english": "Beeps when aux channel is set for beep"
     },
-    "beeper_ACC_CALIBRATION": {
-        "message": "加速度计飞行中校准完成",
-        "english": "Accelerometer inflight calibration completed confirmation"
-    },
-    "beeper_ACC_CALIBRATION_FAIL": {
-        "message": "加速度计飞行中校准失败",
-        "english": "Accelerometer inflight calibration failed"
-    },
     "beeper_READY_BEEP": {
         "message": "当 GPS 定位成功且就绪时发出蜂鸣声",
         "english": "Ring a tone when GPS is locked and ready"
